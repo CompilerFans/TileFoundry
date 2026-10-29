@@ -73,6 +73,13 @@ origin = "derived"
 source = "derived from AP count and an estimated 1.5 GHz clock"
 conditions = "FFMA estimate at the estimated 1.5 GHz clock; the mega_mhc S1 is memory-bound so this peak is not binding"
 
+[facts.throughput.tf32]
+value = 120000000000000
+unit = "flop/s"
+origin = "derived"
+source = "BF16 16x16x16 MMA peak divided by 2: the TF32 MMA is 16x16x8, half the K per instruction at the same issue slot"
+conditions = "No bare-MMA TF32 probe is recorded for C500. The derivation is the instruction shape: mma_16x16x8tf32 carries half the MACs of mma_16x16x16bf16 per issue, and the C500 trace model puts TF32 on the same 16-cycle MMA slot as BF16 (docs/c500_tf32_mma_slot_utilization_audit_20260830.md). Cross-check on the sibling product: mxvs ops non-blas TF32 on C600 measured 96.46 TFLOPS against this same rule's 96.675 (99.8%). The FFMA fact above is not this rate."
+
 [facts.throughput.f16]
 value = 240000000000000
 unit = "flop/s"

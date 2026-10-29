@@ -18,12 +18,12 @@ tilefoundry target show maca.c600u       # every fact and its evidence
 
 ## Products
 
-| id | arch | APs | L2 | HBM design | HBM measured (rw / read) | BF16/FP16 design | FP8 design | INT8 (doc; = FP8 rate) |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `maca.c500` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | 1490.5 / 1624 GB/s | 240 TFLOPS | unavailable (emulated) | 480 TOPS |
-| `maca.c600` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | unavailable (emulated) | 386.7 TOPS |
-| `maca.c600u` | `maca.xcore1600` | 28 | 2 MiB | 2048 GB/s | 1482.0 / 1628.5 GB/s | 219.05 TFLOPS | 438.1 TFLOPS | 438.1 TOPS |
-| `maca.c600ul` | `maca.xcore1600` | 32 | 2 MiB | 2048 GB/s | 1482.0 est / — | 275.25 TFLOPS | 550.5 TFLOPS | 550.5 TOPS |
+| id | arch | APs | L2 | HBM design | HBM measured (rw / read) | BF16/FP16 design | TF32 design (derived) | FP8 design | INT8 (doc; = FP8 rate) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `maca.c500` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | 1490.5 / 1624 GB/s | 240 TFLOPS | 120 TFLOPS | unavailable (emulated) | 480 TOPS |
+| `maca.c600` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | 96.675 TFLOPS | unavailable (emulated) | 386.7 TOPS |
+| `maca.c600u` | `maca.xcore1600` | 28 | 2 MiB | 2048 GB/s | 1482.0 / 1628.5 GB/s | 219.05 TFLOPS | 109.525 TFLOPS | 438.1 TFLOPS | 438.1 TOPS |
+| `maca.c600ul` | `maca.xcore1600` | 32 | 2 MiB | 2048 GB/s | 1482.0 est / — | 275.25 TFLOPS | 137.625 TFLOPS | 550.5 TFLOPS | 550.5 TOPS |
 
 Every fact carries `origin` (`vendor`, `measured`, `reference`, `derived`,
 `estimated`) and `conditions`. Following the NVIDIA target's convention, the
@@ -39,6 +39,14 @@ the measured column above), never substituted into a design fact:
   215.5 / 415.7. C500 design INT8 480 TOPS; measured 477.9. No C600 bare-MMA
   probe is recorded; mxvs non-blas ops reaches 192.97 bf16 (99.8% of nominal)
   on C600 but is a benchmark loop, not a bare-MMA probe.
+- TF32: no product has a bare-MMA TF32 probe, so `throughput.tf32` is derived
+  as BF16/2 — the TF32 MMA is 16x16x8 against BF16's 16x16x16, half the MACs
+  per issue at the same slot (`docs/c500_tf32_mma_slot_utilization_audit_20260830.md`
+  in mcDeepGemm traces the C500 instruction class). The rule is confirmed on
+  C600, where mxvs non-blas TF32 measured 96.46 TFLOPS against 96.675. A model
+  that multiplies in TF32 must say so (`DType.tf32`, `tf.cast` to `"tf32"`);
+  an f32 multiply is still priced at the FFMA `throughput.f32`, which is what
+  that instruction actually issues.
 - Machine state: C600U 1900 MHz (`mx-smi --show-clock`) and 800 ns HBM latency
   (pointer chase) are measured; C600UL inherits them as estimates; C600 reads
   504 MHz idle / 1475 MHz under load (`mx-smi --show-clock`, 2026-10-27) with

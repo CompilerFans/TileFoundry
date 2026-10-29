@@ -6,6 +6,7 @@ from tilefoundry.ir.types import BoolDType, DType, FloatDType, IntegerDType
 
 _FACTS = (
     ("f32", FloatDType("f32", 32, 8, 23)),
+    ("tf32", FloatDType("tf32", 32, 8, 10)),
     ("f16", FloatDType("f16", 16, 5, 10)),
     ("bf16", FloatDType("bf16", 16, 8, 7)),
     ("fp8e4m3", FloatDType("fp8e4m3", 8, 4, 3)),

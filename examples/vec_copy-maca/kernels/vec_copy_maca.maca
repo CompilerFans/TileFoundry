@@ -1,0 +1,27 @@
+// One MACA C translation unit, compiled by mxcc for one xcore family.
+//
+// The kernel and the one extern "C" launcher live here; bind.cpp only forwards
+// pointers and a stream, so no device syntax leaves this file and the pybind
+// surface is built by the same torch toolchain every CUDA example uses.
+
+#include <mc_runtime.h>
+
+namespace {
+
+__global__ void vec_copy_kernel(const float* __restrict__ src,
+                                float* __restrict__ dst,
+                                int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) {
+        dst[i] = src[i];
+    }
+}
+
+}  // namespace
+
+extern "C" int vec_copy_launch(const float* src, float* dst, int n,
+                               void* stream) {
+    vec_copy_kernel<<<(n + 255) / 256, 256, 0,
+                      reinterpret_cast<mcStream_t>(stream)>>>(src, dst, n);
+    return static_cast<int>(mcGetLastError());
+}

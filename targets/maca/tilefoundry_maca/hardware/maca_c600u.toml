@@ -73,6 +73,13 @@ origin = "derived"
 source = "28 AP x 256 FP32 lanes/AP x 2 FLOP x 1.9 GHz"
 conditions = "FFMA estimate at the measured 1.9 GHz XCORE clock; the mega_mhc S1 is memory-bound so this peak is not binding"
 
+[facts.throughput.tf32]
+value = 109525000000000
+unit = "flop/s"
+origin = "derived"
+source = "BF16 16x16x16 MMA peak divided by 2: the TF32 MMA is 16x16x8, half the K per instruction at the same issue slot"
+conditions = "No bare-MMA TF32 probe on C600U; mxvs 0.0.1 has no usable TF32 reading on this host and its --blas GEMM TF32 reading is 86.24 TFLOPS (78.7% of this figure), a GEMM-achieved number below the design rate as GEMM-achieved BF16 (196.48) is below its own. Cross-check on C600: mxvs non-blas TF32 read 99.8% of this same rule's figure. The FFMA fact above is not this rate."
+
 [facts.throughput.f16]
 value = 219050000000000
 unit = "flop/s"

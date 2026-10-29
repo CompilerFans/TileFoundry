@@ -18,11 +18,11 @@ source = "mcDeepGemm csrc/jit_kernels/impls/bf16_mega_mhc_maca_c.hpp and maca_ti
 conditions = "instruction families the C500 kernels select; names are this target's vocabulary, not vendor PTX names"
 
 [facts.instruction.compute_dtypes]
-value = ["f32", "f16", "bf16"]
+value = ["f32", "tf32", "f16", "bf16"]
 unit = "name"
 origin = "reference"
-source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
-conditions = "C500 has no native FP8 MMA (FP8 is emulated); f4e2m1 is a storage format in mcDeepGemm, not a compute dtype"
+source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md; mctlass arch/maca_mma.h (mma_16x16x8tf32 on every xcore family)"
+conditions = "C500 has no native FP8 MMA (FP8 is emulated); f4e2m1 is a storage format in mcDeepGemm, not a compute dtype. TF32 is the 16x16x8 MMA the hyperconnection prenorm kernel issues."
 
 [facts.compute.max_threads_per_cta]
 value = 2048

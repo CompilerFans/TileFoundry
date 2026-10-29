@@ -73,6 +73,13 @@ origin = "derived"
 source = "derived from AP count and an estimated 1.5 GHz clock"
 conditions = "FFMA estimate at the estimated 1.5 GHz clock; the mega_mhc S1 is memory-bound so this peak is not binding"
 
+[facts.throughput.tf32]
+value = 137625000000000
+unit = "flop/s"
+origin = "derived"
+source = "BF16 16x16x16 MMA peak divided by 2: the TF32 MMA is 16x16x8, half the K per instruction at the same issue slot"
+conditions = "No bare-MMA or GEMM TF32 probe on C600UL; derived from the same instruction-shape rule the C600 measurement confirms (mxvs non-blas 96.46 vs 96.675 = 99.8%). The FFMA fact above is not this rate."
+
 [facts.throughput.f16]
 value = 275250000000000
 unit = "flop/s"

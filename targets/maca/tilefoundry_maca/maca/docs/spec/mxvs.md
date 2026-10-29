@@ -67,8 +67,10 @@ bare-MMA ceiling):
 | tf32 | 86.24 |
 | fp32_matrix | 2.43 |
 
-`fp32_matrix` is the BLAS path and is not a meaningful peak here; `tf32` has
-no design fact in the schema (recorded as evidence only).
+`fp32_matrix` is the BLAS path and is not a meaningful peak here. The `tf32`
+reading is GEMM-achieved; the device's `throughput.tf32` design fact is derived
+from the BF16 peak (16x16x8 TF32 MMA against 16x16x16 BF16, half the K per
+issue), and this reading is its evidence, not its value.
 
 ## 3. C600 measurements (2026-10-27, MXC600-A GPU0, die 0)
 
