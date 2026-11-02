@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "public_key": "pk-lf-7a5bdfec-b77d-475c-993c-1e898c5f600d",
+  "secret_key": "sk-lf-2d823766-302c-44ae-8d5f-b7efe58516d9",
+  "base_url": "http://10.0.102.51:3000",
+  "user_id": "username",
+  "metadata": {
+          "version": "1.0.0"
+  }
+}
