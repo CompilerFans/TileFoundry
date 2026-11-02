@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Profiling Tools"
+  short_description: "mcProfiler / mcTracer collection and report handling"
+  default_prompt: "Use $maca-profiling-tools as a tool-collection satellite under $maca-kernel-dev-and-opt for mcProfiler and mcTracer usage questions on MACA GPUs. Focus on tool commands, collection flow, and output artifacts; hand performance interpretation back to the main workflow for profiling attribution and optimization routing."

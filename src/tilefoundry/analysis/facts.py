@@ -149,6 +149,7 @@ class PerformanceServiceFacts:
     unit_ops: tuple[tuple[str, int], ...]
     unit_bandwidth: tuple[tuple[str, int], ...]
     unit: str
+    allow_unpriced: bool = False
 
     def flops(self, dtype: DType) -> int | None:
         """What one unit gets through of *dtype*, or ``None`` when unstated."""

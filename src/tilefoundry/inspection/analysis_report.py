@@ -119,6 +119,7 @@ def _summary(
                 root=f"{module_name}::{function_name}",
                 predicted_ns=summary.timeline.end_ns - summary.timeline.start_ns,
                 wave="/".join(map(str, summary.wave)),
+                unpriced_services=summary.unpriced_services,
             )
         )
     return tuple(views)

@@ -94,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  device {device}  |  prompt {result.prompt_steps} tokens, "
           f"prefill {1e3 * result.prefill_seconds:.1f}ms  |  "
           f"load+compile {build:.1f}s  |  {len(text)} characters generated")
+    p = eng.profile
+    print(f"  tiles {p.tiles['qkv']} split {p.split} stages {p.stages}")
     return 0
 
 

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="440" viewBox="0 0 1120 440" role="img" aria-labelledby="title desc">
+  <title id="title">MACA Kernel Doctor analysis pipeline</title>
+  <desc id="desc">A pipeline diagram showing source kernels or binaries flowing through MXCC resource usage, ELF metadata parsing, occupancy calculation, static rules, and the final report.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7fafc"/>
+      <stop offset="100%" stop-color="#e8f3ff"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0891b2"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#334155"/>
+    </marker>
+    <style>
+      .title { font: 700 32px Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 16px Arial, sans-serif; fill: #475569; }
+      .card-title { font: 700 18px Arial, sans-serif; fill: #0f172a; }
+      .card-text { font: 400 13px Arial, sans-serif; fill: #475569; }
+      .badge { font: 700 12px Arial, sans-serif; fill: #ffffff; }
+      .arrow { stroke: #334155; stroke-width: 2.4; fill: none; marker-end: url(#arrow); }
+      .thin { stroke: #cbd5e1; stroke-width: 1.5; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="440" rx="0" fill="url(#bg)"/>
+  <rect x="32" y="28" width="1056" height="384" rx="18" fill="#ffffff" opacity="0.76"/>
+
+  <text x="72" y="78" class="title">MACA Kernel Doctor</text>
+  <text x="72" y="106" class="subtitle">Static kernel diagnostics for MetaX / XCORE1000 MACA workloads</text>
+
+  <g transform="translate(72 150)">
+    <rect width="170" height="132" rx="12" fill="#ffffff" filter="url(#shadow)" stroke="#dbeafe"/>
+    <rect x="16" y="16" width="72" height="24" rx="12" fill="url(#accent)"/>
+    <text x="30" y="32" class="badge">INPUT</text>
+    <text x="18" y="66" class="card-title">Kernels</text>
+    <text x="18" y="92" class="card-text">.maca / .cu source</text>
+    <text x="18" y="112" class="card-text">.o / .out binaries</text>
+  </g>
+
+  <path d="M252 216 H312" class="arrow"/>
+
+  <g transform="translate(322 150)">
+    <rect width="170" height="132" rx="12" fill="#ffffff" filter="url(#shadow)" stroke="#ccfbf1"/>
+    <rect x="16" y="16" width="82" height="24" rx="12" fill="#0f766e"/>
+    <text x="28" y="32" class="badge">EXTRACT</text>
+    <text x="18" y="66" class="card-title">Metadata</text>
+    <text x="18" y="92" class="card-text">MXCC resource usage</text>
+    <text x="18" y="112" class="card-text">ELF .mc_fatbin</text>
+  </g>
+
+  <path d="M502 216 H562" class="arrow"/>
+
+  <g transform="translate(572 150)">
+    <rect width="170" height="132" rx="12" fill="#ffffff" filter="url(#shadow)" stroke="#fde68a"/>
+    <rect x="16" y="16" width="78" height="24" rx="12" fill="#b45309"/>
+    <text x="30" y="32" class="badge">MODEL</text>
+    <text x="18" y="66" class="card-title">Occupancy</text>
+    <text x="18" y="92" class="card-text">register pressure</text>
+    <text x="18" y="112" class="card-text">shared memory limits</text>
+  </g>
+
+  <path d="M752 216 H812" class="arrow"/>
+
+  <g transform="translate(822 150)">
+    <rect width="170" height="132" rx="12" fill="#ffffff" filter="url(#shadow)" stroke="#fecaca"/>
+    <rect x="16" y="16" width="72" height="24" rx="12" fill="#be123c"/>
+    <text x="30" y="32" class="badge">RULES</text>
+    <text x="18" y="66" class="card-title">Findings</text>
+    <text x="18" y="92" class="card-text">R001-R009</text>
+    <text x="18" y="112" class="card-text">R012-R014</text>
+  </g>
+
+  <path d="M907 292 V330 H177 V294" class="thin"/>
+
+  <g transform="translate(362 330)">
+    <rect width="396" height="50" rx="25" fill="#0f172a"/>
+    <text x="28" y="31" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">Terminal report: severity, bottlenecks, block-size hints</text>
+  </g>
+</svg>

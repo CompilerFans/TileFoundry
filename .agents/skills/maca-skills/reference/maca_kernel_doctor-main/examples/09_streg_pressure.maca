@@ -1,0 +1,167 @@
+// 09_streg_pressure.maca
+// 验证 ST 寄存器独立池约束 (ST = SGPR, 800/PEU, 独立于 MT)
+//
+// 设计思路:
+// - Kernel A (stHighKernel): 高 ST + 低 MT → ST 是限制因素
+//   多指针 + 地址计算消耗 ST，少量向量操作保持 MT 低
+// - Kernel B (mtHighKernel): 高 MT + 低 ST → MT 是限制因素
+//   大量独立向量变量消耗 MT，简单线性访问保持 ST 低
+// - Kernel C (balancedKernel): 均衡 → min(MT,ST) 限制
+
+#include <mcr/maca.h>
+
+// ── Kernel A: 高 ST, 低 MT ──────────────────────────────────────
+// 10 个独立指针 + 复杂索引计算 → 高 ST (地址计算需要 scalar regs)
+// 少量向量操作 → 低 MT
+__global__ void stHighKernel(
+    float* out0, float* out1, float* out2, float* out3, float* out4,
+    float* out5, float* out6, float* out7, float* out8, float* out9,
+    const float* in0, const float* in1, const float* in2, const float* in3,
+    const float* in4, const float* in5, const float* in6, const float* in7,
+    const float* in8, const float* in9,
+    int n
+) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // 复杂索引计算: 每个指针需要独立的地址计算 → ST pressure
+    int idx0 = (tid * 7 + 3) % n;
+    int idx1 = (tid * 11 + 5) % n;
+    int idx2 = (tid * 13 + 7) % n;
+    int idx3 = (tid * 17 + 11) % n;
+    int idx4 = (tid * 19 + 13) % n;
+    int idx5 = (tid * 23 + 17) % n;
+    int idx6 = (tid * 29 + 19) % n;
+    int idx7 = (tid * 31 + 23) % n;
+    int idx8 = (tid * 37 + 29) % n;
+    int idx9 = (tid * 41 + 31) % n;
+
+    // 每个输出仅做简单加法 (低 MT), 但地址计算已经消耗大量 ST
+    out0[idx0] = in0[idx0] + 1.0f;
+    out1[idx1] = in1[idx1] + 2.0f;
+    out2[idx2] = in2[idx2] + 3.0f;
+    out3[idx3] = in3[idx3] + 4.0f;
+    out4[idx4] = in4[idx4] + 5.0f;
+    out5[idx5] = in5[idx5] + 6.0f;
+    out6[idx6] = in6[idx6] + 7.0f;
+    out7[idx7] = in7[idx7] + 8.0f;
+    out8[idx8] = in8[idx8] + 9.0f;
+    out9[idx9] = in9[idx9] + 10.0f;
+}
+
+// ── Kernel B: 高 MT, 低 ST ──────────────────────────────────────
+// 单指针 + 线性访问 → 低 ST
+// 大量独立浮点运算 → 高 MT (每个变量需要 vector register)
+__global__ void mtHighKernel(float* out, const float* in, int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+
+    float x = in[tid];
+
+    // 30+ 独立浮点变量, 每个参与不同计算链
+    // 编译器必须同时保持所有变量活跃 → 高 MT
+    float v0 = x * 1.1f;
+    float v1 = x * 1.2f + v0;
+    float v2 = x * 1.3f + v1;
+    float v3 = x * 1.4f + v0;
+    float v4 = x * 1.5f + v1;
+    float v5 = x * 1.6f + v2;
+    float v6 = x * 1.7f + v3;
+    float v7 = x * 1.8f + v4;
+    float v8 = x * 1.9f + v5;
+    float v9 = x * 2.0f + v6;
+    float v10 = x * 2.1f + v7;
+    float v11 = x * 2.2f + v8;
+    float v12 = x * 2.3f + v9;
+    float v13 = x * 2.4f + v10;
+    float v14 = x * 2.5f + v11;
+    float v15 = x * 2.6f + v12;
+    float v16 = x * 2.7f + v13;
+    float v17 = x * 2.8f + v14;
+    float v18 = x * 2.9f + v15;
+    float v19 = x * 3.0f + v16;
+    float v20 = x * 3.1f + v17;
+    float v21 = x * 3.2f + v18;
+    float v22 = x * 3.3f + v19;
+    float v23 = x * 3.4f + v20;
+    float v24 = x * 3.5f + v21;
+    float v25 = x * 3.6f + v22;
+    float v26 = x * 3.7f + v23;
+    float v27 = x * 3.8f + v24;
+    float v28 = x * 3.9f + v25;
+    float v29 = x * 4.0f + v26;
+
+    // 数学函数链进一步增加 MT pressure
+    float m0 = sinf(v0) + cosf(v1);
+    float m1 = sinf(v2) + cosf(v3);
+    float m2 = sinf(v4) + cosf(v5);
+    float m3 = sinf(v6) + cosf(v7);
+    float m4 = sinf(v8) + cosf(v9);
+    float m5 = expf(v10) + logf(v11 + 1.0f);
+    float m6 = expf(v12) + logf(v13 + 1.0f);
+    float m7 = sqrtf(v14 * v14 + v15 * v15);
+    float m8 = sqrtf(v16 * v16 + v17 * v17);
+    float m9 = sqrtf(v18 * v18 + v19 * v19);
+
+    // 汇总: 确保所有变量不被优化掉
+    float sum = m0 + m1 + m2 + m3 + m4 + m5 + m6 + m7 + m8 + m9
+              + v20 + v21 + v22 + v23 + v24 + v25 + v26 + v27 + v28 + v29;
+    out[tid] = sum;
+}
+
+// ── Kernel C: 均衡 MT + ST ──────────────────────────────────────
+// 中等指针复杂度 + 中等向量运算 → MT 和 ST 均衡
+__global__ void balancedKernel(
+    float* out, const float* in0, const float* in1, const float* in2,
+    const float* in3, const float* in4, int n
+) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+
+    // 中等 ST: 5 个指针 + 偏移计算
+    int base = tid * 5;
+    int idx0 = (base + 0) % n;
+    int idx1 = (base + 1) % n;
+    int idx2 = (base + 2) % n;
+    int idx3 = (base + 3) % n;
+    int idx4 = (base + 4) % n;
+
+    // 中等 MT: 5 路独立向量运算
+    float a = in0[idx0] + in1[idx1];
+    float b = in2[idx2] + in3[idx3];
+    float c = in4[idx4];
+    float d = sinf(a) + cosf(b);
+    float e = sqrtf(d * d + c * c);
+    float f = expf(e * 0.01f);
+    float g = logf(f + 1.0f);
+    float h = a * b + c * d + e * f + g;
+
+    out[tid] = h;
+}
+
+int main() {
+    int n = 1024 * 1024;
+    float *d_out, *d_in0, *d_in1;
+    mcMalloc(&d_out, n * sizeof(float));
+    mcMalloc(&d_in0, n * sizeof(float));
+    mcMalloc(&d_in1, n * sizeof(float));
+
+    // Kernel A: 高 ST, 低 MT (10 个指针参数)
+    stHighKernel<<<1024, 256>>>(
+        d_out, d_out, d_out, d_out, d_out,
+        d_out, d_out, d_out, d_out, d_out,
+        d_in0, d_in0, d_in0, d_in0, d_in0,
+        d_in0, d_in0, d_in0, d_in0, d_in0,
+        n);
+
+    // Kernel B: 高 MT, 低 ST
+    mtHighKernel<<<1024, 256>>>(d_out, d_in0, n);
+
+    // Kernel C: 均衡
+    balancedKernel<<<1024, 256>>>(d_out, d_in0, d_in1, d_in0, d_in1, d_in0, n);
+
+    mcDeviceSynchronize();
+    mcFree(d_out);
+    mcFree(d_in0);
+    mcFree(d_in1);
+    return 0;
+}

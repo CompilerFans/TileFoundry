@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA C++ 编程指南助手"
+  short_description: "MXMACA C++ semantics and examples"
+  default_prompt: "使用中文基于 MXMACA 指南 Markdown 做检索与引用；把本技能当作 maca-kernel-dev-and-opt 下的 C++ 语义卫星。优先给出章节 + 页码、指南支撑的约束、最小可编译示例和简短验证清单。若问题本质是性能优化，路由到 maca-kernel-optimization / maca-kernel-profiling / maca-parallel-patterns。"

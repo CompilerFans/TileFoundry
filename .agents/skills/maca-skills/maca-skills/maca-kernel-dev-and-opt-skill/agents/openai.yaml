@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Kernel 开发与优化工作流"
+  short_description: "MXMACA kernel/operator 开发与优化的首要入口和下游路由器"
+  default_prompt: "Use $maca-kernel-dev-and-opt when an MXMACA kernel/operator task needs cross-skill orchestration because the implementation path, target, bottleneck, or stop/ship gate is unsettled. Route requirements, algorithm classification, implementation path selection, profiling decisions, static-diagnostic decisions, and verification planning through this workflow before handing off to specialized skills. If the user already asks for concrete TileLang, mcTriton, CuTe, mcCUB, API lookup, or Kernel Doctor usage, start with that specialized skill and return here only for target gates or cross-skill routing. Require measurements before optimization claims."

@@ -1,0 +1,183 @@
+===== Page 1 =====
+memcpy async API
+
+使用手册
+
+一. 功能简介
+memcpy async可以无需经过寄存器搬运将存在global memory的数据写入
+shared memory，并且可以和其它指令异步执行，只需在要用到写入shared
+memory的数据时利用barrier和arrive进行同步。目前编译器提供的memcpy
+async API仅支持4Byte, 8Byte, 16Byte 大小的数据异步拷贝。
+memcpy async 根据predicator 寄存器使用xmsk还是streg-pair可分为以下两
+类API :
+1. memcpy_async: 使用默认的xmsk作为predicator寄存器
+2. memcpy_async_pred：使用streg-pair 作为predicator寄存器，该
+streg-pair由比较指令产生
+编译器提供barrier_arrive_and_wait 函数用于接收memcpy_async或
+memcpy_async_pred 的返回值。使用barrier_arrive_and_wait 可以由编译器
+自动计算arrive gvmcnt数值, 无需用户手动计算。用户只需在需要同步的位置插
+入barrier_arrive_and_wait 函数以替代原先手动插入的barrier和arrive指令。
+
+二. 接口介绍
+memcpy async 提供的函数API都定义在__clang_maca_device_function.h头
+文件中，mxcc 编译器会自动include该头文件，用户可以直接在应用程序中使用
+memcpy async相关API.
+(1) memcpy_async
+
+非类型模板参数 ：int CopySize, bool Ret0(默认false)
+输入参数 ：void* dst_shared, void* src_global
+返回参数类型 ：b128vectype 或b64vectype 或b32vectype
+template<int CopySize, bool Ret0 = false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<CopySize==16, b128vectype>::type
+memcpy_async(void *__restrict__ dst_shared, void*
+__restrict__ src_global);
+template<int CopySize, bool Ret0 = false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<CopySize==8, b64vectype>::type
+memcpy_async(void *__restrict__ dst_shared, void*
+__restrict__ src_global);
+template<int CopySize, bool Ret0 = false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<CopySize==4, b32vectype>::type
+
+===== Page 2 =====
+memcpy_async(void *__restrict__ dst_shared, void*
+__restrict__ src_global);
+
+(2) memcpy_async_pred
+
+非类型模板参数 ：int CopySize, int CmpFlag, bool Ret0(默认false)
+输入参数 ：void* dst_shared, void* src_global, int cmp_op1, int
+cmp_op2
+返回参数类型 ：b128vectype 或b64vectype 或b32vectype
+template <int CopySize, int CmpFlag, bool Ret0=false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<(CopySize==16) && (CmpFlag<42)&&
+(CmpFlag>=32), b128vectype>::type
+memcpy_async_pred(void *__restrict__ dst_shared, void*
+__restrict__ src_global, int cmp_op1, int cmp_op2);
+template <int CopySize, int CmpFlag, bool Ret0=false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<(CopySize==8) && (CmpFlag<42)&&
+(CmpFlag>=32), b64vectype>::type
+memcpy_async_pred(void *__restrict__ dst_shared, void*
+__restrict__ src_global, int cmp_op1, int cmp_op2);
+template <int CopySize, int CmpFlag, bool Ret0=false>
+__device__ MACA_STATIC MACA_FORCEINLINE
+typename std::enable_if<(CopySize==4) && (CmpFlag<42)&&
+(CmpFlag>=32), b32vectype>::type
+memcpy_async_pred(void *__restrict__ dst_shared, void*
+__restrict__ src_global, int cmp_op1, int cmp_op2);
+
+memcpy_async和memcpy_async_pred 会默认优先匹配使用Saddr地址模
+式。模板参数Ret0用于控制非活跃线程对应的shared memory是否写0，默认不
+开启。比较操作CmpFlag 只能使用如下枚举值：
+enum{
+MACA_ICMP_EQ = 32,
+MACA_ICMP_NE = 33,
+MACA_ICMP_UGT = 34,
+MACA_ICMP_ULT = 35,
+MACA_ICMP_ULE = 36,
+MACA_ICMP_SGT = 37,
+MACA_ICMP_SGE = 39,
+MACA_ICMP_SLT = 40,
+MACA_ICMP_SLE = 41,
+MACA_BAD_ICMP_PREDICATE = 42
+};
+
+===== Page 3 =====
+(3) barrier_arrive_and_wait
+
+非类型模板参数 ：mxc_thread_scope默认为thread_scope_block
+输入参数类型 ：b128vectype 或b64vectype 或b32vectype
+返回参数类型 ：void
+enum class mxc_thread_scope {thread_scope_warp = 0,
+thread_scope_block = 1};
+template <typename T, mxc_thread_scope =
+mxc_thread_scope::thread_scope_block>
+void barrier_arrive_and_wait(const T dummyRet);
+
+mxc_thread_scope值用于控制barrier_arrive_and_wait是否会生成barrier指
+令。
+1)当默认设为thread_scope_block时会生成barrier指令和arrive指令
+2)当设为thread_scope_warp时不会生成barrier指令只生成arrive指令
+
+三. 用法示例
+__global__ void test_memcpy_async_4Byte(int* res, int* in,
+int N){
+int id = threadIdx.x;
+extern __shared__ int sm[];
+b32vectype *tmpsm = reinterpret_cast<b32vectype*>(sm);
+b32vectype *tmpres = reinterpret_cast<b32vectype*>
+(res);
+b32vectype *tmpin = reinterpret_cast<b32vectype*>(in);
+b32vectype dummyRet;
+if(id >= N){
+dummyRet = memcpy_async<4, true>
+(&tmpsm[0],&tmpin[id]);
+}
+barrier_arrive_and_wait(dummyRet);
+tmpres[id] = tmpsm[id];
+}
+
+===== Page 4 =====
+__global__ void test_memcpy_async_pred_4Byte(int* res,
+int* in, int N){
+int id = threadIdx.x;
+extern __shared__ int sm[];
+b32vectype *tmpsm = reinterpret_cast<b32vectype*>(sm);
+b32vectype *tmpres = reinterpret_cast<b32vectype*>
+(res);
+b32vectype *tmpin = reinterpret_cast<b32vectype*>(in);
+b32vectype dummyRet;
+auto dummyRet = memcpy_async_pred<8, MACA_ICMP_UGE>
+(&tmpsm[id], &tmpin[id], id, N);
+barrier_arrive_and_wait(dummyRet);
+tmpres[id] = tmpsm[id];
+}
+
+__global__ void test_memcpy_async_loop(int* res, int* in,
+int N){
+int id = threadIdx.x;
+extern __shared__ int sm[];
+constexpr int Stage = 4;
+b64vectype dummyRet[Stage];
+#pragma unroll
+for(int stage_i = 0; stage_i < Stage; ++stage_i){
+memcpy_async<8>(sm, &res[id+stge_i]);
+dummyRet[stage_i]=memcpy_async<8, true>(sm,
+&res[id+stage_i+1]);
+memcpy_async<8>(sm, &res[id+stge_i+2]);
+memcpy_async<8>(sm, &res[id+stge_i+3]);
+if(stage_i==0)
+barrier_arrive_and_wait<b64vectype,
+mxc_thread_scope::thread_scope_warp>(dummyRet[0]);
+else
+barrier_arrive_and_wait(dummyRet[stage_i -1]);
+}
+}
+
+上述用法示例中的简单case是在用memcpy async API 改写hgemm demo示例
+中会用到的一些场景写法。使用memcpy async API 再加上IGroup schedule
+builtin 改写hgemm demo case, 可以使性能从原来的210.3TFLOPS提升至
+226.3TFLOPS，提升约7.6%。
+
+四. 注意事项
+
+全展
+
+1. memcpy_async和memcpy_async_pred 支持在if-else分支和可以
+的循环中使用。对于不能全展开的循环等场景暂不支持。
+2. memcpy async实现的本质是用带bsm modifier的 ldg 指令。需注意数
+据存在shared memory时，每个线程的数据是依次连续排列的(无论该
+线程是否活跃)。如果shared memory的地址是divergent变量, 取的是
+第一个活跃线程的地址作为起始地址。
+
+开
+
+===== Page 5 =====
+3. 使用memcpy async API 相较于以前手动插入arrive和barrier的方式可
+能会出现不同的指令调度结果, 可以使用IGroup调度策略来达到理想
+性能。
+

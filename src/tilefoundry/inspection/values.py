@@ -40,6 +40,7 @@ class PerformanceSummaryView(IRMetadata):
     root: str = ""
     predicted_ns: int = 0
     wave: str = ""
+    unpriced_services: tuple[str, ...] = ()
 
 
 __all__ = [

@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA TileLang 使用与优化指南"
+  short_description: "MetaX/MXMACA TileLang kernel guidance, backend differences, and optimization checklists"
+  default_prompt: "Use $maca-tilelang when TileLang/tile-lang is already the intended path, or an existing TileLang kernel on MetaX/MXMACA must be written, ported, debugged, tuned, autotuned, profiled, or inspected through generated code. For end-to-end path selection, performance targets, and stop/ship gates, use $maca-kernel-dev-and-opt. Verify installed TileLang/MACA backend capabilities locally before claiming support or performance results."

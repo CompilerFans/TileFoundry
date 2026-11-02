@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Kernel Doctor"
+  short_description: "MACA Kernel Doctor static resource diagnostics"
+  default_prompt: "Use $maca-kernel-doctor as a static-diagnostic satellite under $maca-kernel-dev-and-opt when the tool is available locally. Focus on source/object/binary input handling, register pressure, private memory, shared-memory occupancy limits, wave64 block-size checks, launch-bounds hints, and hand findings back to the main workflow for profiling confirmation and optimization decisions."

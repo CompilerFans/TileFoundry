@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA Builtin 函数指南"
+  short_description: "mxcc __builtin_mxc_* lookup"
+  default_prompt: "Use $maca-mxcc-builtins as a builtin-lookup satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to __builtin_mxc_* compiler builtin functions: predicated global load/store, BSM global-to-shared loads, barriers, shared-memory transpose loads, warp compare masks, shuffle, conversion, math, and MMA builtins. Ground every lookup in references/mxmaca_builtin_functions_guide_cn_v01.txt (official 编译器内建函数编程指南 CN_V01) and cite its ===== Page N ===== markers."

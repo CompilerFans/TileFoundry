@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA CuTe 原语指南"
+  short_description: "CuTe 布局代数/TiledCopy/TiledMMA 用于 MXMACA 矩阵 kernel"
+  default_prompt: "Use $maca-cute when the task explicitly involves CuTe/mctlass primitives such as layout algebra, Tensor/local_tile/local_partition, TiledCopy, TiledMMA, Swizzle, or MACA MMA atoms on MetaX/MXMACA GPUs. For end-to-end operator/kernel development or optimization, place this skill inside the $maca-kernel-dev-and-opt workflow. Route CUB BlockReduce/BlockScan/vector primitives to $maca-cub."

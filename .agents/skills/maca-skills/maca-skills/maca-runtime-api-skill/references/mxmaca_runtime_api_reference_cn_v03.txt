@@ -1,0 +1,4503 @@
+===== Page 1 =====
+曦云®系列通用GPU
+MXMACA®运行时API参考
+RD‑23021‑020‑F5_V03 2024‑05‑07
+
+===== Page 2 =====
+声明
+版权所有©2023‑2025沐曦集成电路（上海）股份有限公司。保留所有权利。
+本文档中呈现的信息属于沐曦集成电路（上海）股份有限公司和/或其附属公司（以下统称为“沐曦” ） ，
+非经沐曦事先书面许可，任何实体或个人均不得获得本文档的副本，且无权以任何方式处理本文档，包
+括但不限于使用、复制、修改、合并、出版、发行、销售或传播本文档的部分或全部。
+本文档内容仅供参考，不提供任何形式的、明示或暗示的保证，包括但不限于对适销性、适用于任何目
+的和/或不侵权的保证。在任何情况下，沐曦均不对因本文档引起的、由本文档造成的、或与之相关的任
+何索赔、损害或其他责任负责。
+沐曦保留自行决定随时更改、修改、添加或删除本文档的部分或全部的权利。沐曦保留最终解释权。
+沐曦、MetaX和其他沐曦图标是沐曦的商标。本文档中提及的所有其他商标和商品名称均为其各自所有
+者的财产。
+
+===== Page 3 =====
+MXMACA®运行时API参考
+目录
+1 MXMACA 运行时简介 1
+1.1 常规行为‑流同步 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 1
+1.1.1 默认流 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 1
+1.1.1.1 遗留默认流 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 1
+1.1.1.2 每线程默认流 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2 常规行为‑API同步 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2.1 Memcpy . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2.1.1 同步 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2.1.2 异步 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2.2 Memset . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+1.2.3 核函数启动 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3
+2 MXMACA 运行时API模块 4
+2.1 初始化 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+2.1.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+2.1.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+2.1.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+2.1.3.1 mcError_tmcInit(unsignedintflags) . . . . . . . . . . . . . . . . 4
+2.2 设备管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.2.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.2.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+2.2.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.2.3.1 mcError_t mcChooseDevice (int * deviceId, const mcDevice‑
+Prop_t*prop) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.2.3.2 mcError_tmcDeviceGet(mcDevice_t*device,intordinal) . . . . 7
+2.2.3.3 mcError_t mcDeviceGetAttribute (int * value, enum mcDe‑
+viceAttribute_tattr,intdeviceId) . . . . . . . . . . . . . . . . . . . 8
+2.2.3.4 mcError_t mcDeviceGetDefaultMemPool (mcMemPool_t *
+memPool,mcDevice_tdeivce) . . . . . . . . . . . . . . . . . . . . 12
+2.2.3.5 mcError_t mcDeviceGetLimit (size_t * pValue, enum mcLimit_t
+limit). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+2.2.3.6 mcError_tmcDeviceGetLuid(char*luid,unsignedint*deviceN‑
+odeMask,mcDevice_tdev) . . . . . . . . . . . . . . . . . . . . . . 13
+2.2.3.7 mcError_t mcDeviceGetMemPool (mcMemPool_t * memPool,
+mcDevice_tdeivce) . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+2.2.3.8 mcError_tmcDeviceGetName(char*name,intlen,mcDevice_t
+device) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+2.2.3.9 mcError_tmcDeviceGetP2PAttribute(int*value,enummcDevi‑
+ceP2PAttrattr,intsrcDevice,intdstDevice) . . . . . . . . . . . . . 15
+RD‑23021‑020‑F5_V03 沐曦专有信息 i
+
+===== Page 4 =====
+MXMACA®运行时API参考
+2.2.3.10 mcError_tmcDeviceGetPCIBusId(char*pciBusId,intlen,intde‑
+vice). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+2.2.3.11 mcError_t mcDeviceGetSharedMemConfig (enum mcShared‑
+MemConfig*pConfig) . . . . . . . . . . . . . . . . . . . . . . . . . 16
+2.2.3.12 mcError_tmcDeviceGetStreamPriorityRange(int*leastPriority,
+int*greatestPriority) . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+2.2.3.13 mcError_tmcDeviceGetUuid(mcUuid_t*uuid,mcDevice_tde‑
+vice). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+2.2.3.14 mcError_tmcDeviceReset(void) . . . . . . . . . . . . . . . . . . . 18
+2.2.3.15 mcError_t mcDeviceSetCacheConfig (enum mcFuncCache_t
+cacheConfig) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+2.2.3.16 mcError_tmcDeviceSetLimit(enummcLimit_tlimit,size_tvalue) 19
+2.2.3.17 mcError_t mcDeviceSetMemPool (mcDevice_t dev, mcMem‑
+Pool_tpool) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+2.2.3.18 mcError_t mcDeviceSetSharedMemConfig (enum mcShared‑
+MemConfigconfig) . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+2.2.3.19 mcError_tmcDeviceSynchronize(void) . . . . . . . . . . . . . . . 21
+2.2.3.20 mcError_t mcDeviceTotalMem (size_t * totmem, mcDevice_t
+deivce) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.2.3.21 mcError_tmcGetDevice(int*deviceId) . . . . . . . . . . . . . . . 22
+2.2.3.22 mcError_tmcGetDeviceCount(int*count) . . . . . . . . . . . . . 22
+2.2.3.23 mcError_tmcGetDeviceFlags(unsignedint*flags) . . . . . . . . 23
+2.2.3.24 mcError_t mcGetDeviceProperties (mcDeviceProp_t * prop, int
+deviceId) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+2.2.3.25 mcError_tmcSetDevice(intdeviceId) . . . . . . . . . . . . . . . . 23
+2.2.3.26 mcError_tmcSetDeviceFlags(unsignedintflag) . . . . . . . . . . 24
+2.2.3.27 mcError_tmcSetValidDevices(int*deviceArray,intlen) . . . . . 25
+2.3 流管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+2.3.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+2.3.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+2.3.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+2.3.3.1 mcError_t mcStreamAddCallback (mcStream_t stream, mc‑
+StreamCallback_tcallback,void*userData,unsignedintflags) . 27
+2.3.3.2 mcError_t mcStreamAttachMemAsync (mcStream_t stream,
+void * devPtr, size_t length __dparm0, unsigned int flags
+__dparmmcMemAttachSingle) . . . . . . . . . . . . . . . . . . . . 28
+2.3.3.3 mcError_t mcStreamBeginCapture (mcStream_t stream, mc‑
+StreamCaptureModemode) . . . . . . . . . . . . . . . . . . . . . . 30
+2.3.3.4 mcError_t mcStreamCopyAttributes (mcStream_t dst, mc‑
+Stream_tsrc) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+2.3.3.5 mcError_tmcStreamCreate(mcStream_t*stream) . . . . . . . . 31
+2.3.3.6 mcError_t mcStreamCreateWithFlags (mcStream_t * pStream,
+unsignedintflags) . . . . . . . . . . . . . . . . . . . . . . . . . . . 32
+2.3.3.7 mcError_t mcStreamCreateWithPriority (mcStream_t * stream,
+unsignedintflags,intpriority) . . . . . . . . . . . . . . . . . . . . 32
+RD‑23021‑020‑F5_V03 沐曦专有信息 ii
+
+===== Page 5 =====
+MXMACA®运行时API参考
+2.3.3.8 mcError_tmcStreamDestroy(mcStream_tstream) . . . . . . . . 33
+2.3.3.9 mcError_t mcStreamEndCapture (mcStream_t stream, mc‑
+Graph_t*pGraph) . . . . . . . . . . . . . . . . . . . . . . . . . . . 34
+2.3.3.10 mcError_t mcStreamGetAttribute (mcStream_t hStream, mc‑
+StreamAttrIDattr,mcStreamAttrValue*value_out) . . . . . . . . 35
+2.3.3.11 mcError_t mcStreamGetCaptureInfo (mcStream_t stream,
+mcStreamCaptureStatus * captureStatus_out, unsigned long
+long *id_out __dparm0, mcGraph_t *graph_out __dparm0,
+const mcGraphNode_t **dependencies_out __dparm0, size_t
+*numDependencies_out__dparm0) . . . . . . . . . . . . . . . . . 35
+2.3.3.12 mcError_tmcStreamGetCtx(mcStream_thStream,mcCtx_t*ctx) 36
+2.3.3.13 mcError_t mcStreamGetFlags (mcStream_t hStream, unsigned
+int*flags) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 37
+2.3.3.14 mcError_tmcStreamGetPriority(mcStream_thStream,int*pri‑
+ority). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 38
+2.3.3.15 mcError_t mcStreamIsCapturing (mcStream_t stream, mc‑
+StreamCaptureStatus*pCaptureStatus) . . . . . . . . . . . . . . 38
+2.3.3.16 mcError_tmcStreamQuery(mcStream_tstream) . . . . . . . . . 39
+2.3.3.17 mcError_t mcStreamSetAttribute (mcStream_t hStream, mc‑
+StreamAttrIDattr,constmcStreamAttrValue*value) . . . . . . . 40
+2.3.3.18 mcError_tmcStreamSynchronize(mcStream_tstream) . . . . . 40
+2.3.3.19 mcError_t mcStreamUpdateCaptureDependencies (mc‑
+Stream_t stream, mcGraphNode_t * dependencies, size_t
+numDependencies,unsignedintflags__dparm0) . . . . . . . . . 41
+2.3.3.20 mcError_t mcStreamWaitEvent (mcStream_t stream,
+mcEvent_tevent,unsignedintflags__dparm0) . . . . . . . . . . 41
+2.3.3.21 mcError_t mcThreadExchangeStreamCaptureMode (mc‑
+StreamCaptureMode*mode) . . . . . . . . . . . . . . . . . . . . . 42
+2.4 执行控制 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 43
+2.4.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 43
+2.4.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 43
+2.4.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 44
+2.4.3.1 mcError_t mcLaunchKernel (const void * function_address,
+dim3 numBlocks, dim3 dimBlocks, void ** args, size_t shared‑
+MemBytes__dparm0,mcStream_tstream__dparm0) . . . . . . 44
+2.4.3.2 mcError_t mcModuleLaunchKernel (mcFunction_t f, unsigned
+int gridDimX, unsigned int gridDimY, unsigned int gridDimZ,
+unsigned int blockDimX, unsigned int blockDimY, unsigned int
+blockDimZ,unsignedintsharedMemBytes,mcStream_tstream,
+void**kernelParams,void**extra) . . . . . . . . . . . . . . . . . 45
+2.4.3.3 mcError_t mcLaunchHostFunc (mcStream_t stream,
+mcHostFn_tfn,void*userData) . . . . . . . . . . . . . . . . . . . 46
+2.4.3.4 mcError_t mcLaunchCooperativeKernel (const void * f, dim3
+gridDim, dim3 blockDim, void ** kernelParams, unsigned int
+sharedMemBytes,mcStream_tstream) . . . . . . . . . . . . . . . 47
+RD‑23021‑020‑F5_V03 沐曦专有信息 iii
+
+===== Page 6 =====
+MXMACA®运行时API参考
+2.4.3.5 mcError_t mcLaunchCooperativeKernelMultiDevice
+(mcLaunchParams * launchParamsList, int numDevices,
+unsignedintflags) . . . . . . . . . . . . . . . . . . . . . . . . . . . 48
+2.4.3.6 mcError_t mcExtLaunchMultiKernelMultiDevice (mcLaunch‑
+Params * launchParamsList, int numDevices, unsigned int
+flags). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 48
+2.4.3.7 mcError_tmcFuncGetAttributes(structmcFuncAttributes*attr,
+constvoid*func) . . . . . . . . . . . . . . . . . . . . . . . . . . . . 49
+2.4.3.8 mcError_t mcFuncSetAttribute (const void * func, mcFuncAt‑
+tributeattr,intvalue) . . . . . . . . . . . . . . . . . . . . . . . . . 49
+2.5 事件管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 50
+2.5.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 50
+2.5.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 50
+2.5.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 51
+2.5.3.1 mcError_tmcEventCreate(mcEvent_t*event) . . . . . . . . . . . 51
+2.5.3.2 mcError_t mcEventCreateWithFlags (mcEvent_t * event, un‑
+signedintflags) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 51
+2.5.3.3 mcError_tmcEventDestroy(mcEvent_tevent) . . . . . . . . . . . 52
+2.5.3.4 mcError_t mcEventElapsedTime (float * ms, mcEvent_t start,
+mcEvent_tstop) . . . . . . . . . . . . . . . . . . . . . . . . . . . . 53
+2.5.3.5 mcError_t mcEventElapsedTimeWithFlags (float * ms,
+mcEvent_tstart,mcEvent_tstop,unsignedintflag) . . . . . . . . 54
+2.5.3.6 mcError_tmcEventQuery(mcEvent_tevent) . . . . . . . . . . . . 55
+2.5.3.7 mcError_t mcEventRecord (mcEvent_t event, mcStream_t
+stream__dparmnullptr) . . . . . . . . . . . . . . . . . . . . . . . . 55
+2.5.3.8 mcError_t mcEventRecordWithFlags (mcEvent_t event, mc‑
+Stream_tstream__dparmnullptr,unsignedintflags__dparm0) 56
+2.5.3.9 mcError_tmcEventSynchronize(mcEvent_tevent) . . . . . . . . 57
+2.6 占用（Occupancy） . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 58
+2.6.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 58
+2.6.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 58
+2.6.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 58
+2.6.3.1 mcError_t mcModuleOccupancyMaxActiveBlocksPerMultipro‑
+cessor (int * numBlocks, mcFunction_t f, int blockSize, size_t
+dynamicSMemSize) . . . . . . . . . . . . . . . . . . . . . . . . . . 58
+2.6.3.2 mcError_t mcOccupancyAvailableDynamicSMemPerBlock
+(size_t * dynamicSmemSize, const void * f, int numBlocks, int
+blockSize) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 59
+2.6.3.3 mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessor
+(int * numBlocks, const void * f, int blockSize, size_t dynamic‑
+SMemSize) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 59
+2.6.3.4 mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessor‑
+WithFlags (int * numBlocks, const void * f, int blockSize, size_t
+dynamicSMemSize,unsignedintflags) . . . . . . . . . . . . . . . 60
+RD‑23021‑020‑F5_V03 沐曦专有信息 iv
+
+===== Page 7 =====
+MXMACA®运行时API参考
+2.6.3.5 mcError_t mcOccupancyMaxPotentialBlockSize (int * gridSize,
+int * blockSize, const void * f, size_t dynSharedMemPerBlk, int
+blockSizeLimit) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 61
+2.6.3.6 mcError_tmcOccupancyMaxPotentialBlockSizeWithFlags(int*
+gridSize, int * blockSize, const void * f, size_t dynSharedMem‑
+PerBlk,intblockSizeLimit,unsignedintflags) . . . . . . . . . . . 61
+2.7 版本管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 62
+2.7.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 62
+2.7.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 62
+2.7.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 62
+2.7.3.1 mcError_tmcDriverGetVersion(int*version) . . . . . . . . . . . 62
+2.7.3.2 mcError_tmcRuntimeGetVersion(int*version) . . . . . . . . . . 63
+2.8 错误处理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 63
+2.8.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 63
+2.8.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 64
+2.8.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 64
+2.8.3.1 constchar*mcGetErrorName(mcError_tmc_error) . . . . . . . 64
+2.8.3.2 constchar*mcGetErrorString(mcError_tmc_error) . . . . . . . 65
+2.8.3.3 mcError_tmcGetLastError(void) . . . . . . . . . . . . . . . . . . . 65
+2.8.3.4 mcError_tmcPeekAtLastError(void) . . . . . . . . . . . . . . . . . 65
+2.9 内存分配（MemoryMalloc） . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 66
+2.9.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 66
+2.9.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 66
+2.9.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 67
+2.9.3.1 mcError_t mcExtMallocWithFlags (void ** ptr, size_t sizeBytes,
+unsignedintflags) . . . . . . . . . . . . . . . . . . . . . . . . . . . 67
+2.9.3.2 mcError_tmcFree(void*ptr) . . . . . . . . . . . . . . . . . . . . . 68
+2.9.3.3 mcError_tmcFreeHost(void*ptr) . . . . . . . . . . . . . . . . . . 68
+2.9.3.4 mcError_t mcHostGetDevicePointer (void ** devPtr, void *
+hostPtr,unsignedintflags__dparm0) . . . . . . . . . . . . . . . . 68
+2.9.3.5 mcError_tmcHostGetFlags(unsignedint*flagsPtr,void*hostPtr) 69
+2.9.3.6 mcError_t mcHostRegister (void * hostPtr, size_t sizeBytes, un‑
+signedintflags__dparmmcHostRegisterDefault) . . . . . . . . . 70
+2.9.3.7 mcError_tmcHostUnregister(void*hostPtr) . . . . . . . . . . . . 71
+2.9.3.8 mcError_tmcMalloc(void**ptr,size_tsizeBytes) . . . . . . . . . 71
+2.9.3.9 mcError_t mcMalloc3D (struct mcPitchedPtr * pitchedDevPtr,
+structmcExtentextent) . . . . . . . . . . . . . . . . . . . . . . . . 72
+2.9.3.10 mcError_t mcMallocHost (void ** ptr, size_t size, unsigned int
+flags__dparmmcMallocHostDefault) . . . . . . . . . . . . . . . . 72
+2.9.3.11 mcError_t mcMallocPitch (void ** ptr, size_t * pitch, size_t
+width,size_theight) . . . . . . . . . . . . . . . . . . . . . . . . . . 73
+2.10 内存复制 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 74
+2.10.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 74
+2.10.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 74
+2.10.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 76
+RD‑23021‑020‑F5_V03 沐曦专有信息 v
+
+===== Page 8 =====
+MXMACA®运行时API参考
+2.10.3.1 mcError_t mcGetSymbolAddress (void ** devPtr, const void *
+symbol) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 76
+2.10.3.2 mcError_tmcGetSymbolSize(size_t*size,constvoid*symbol) 77
+2.10.3.3 mcError_tmcMemcpy(void*dst,constvoid*src,size_tcount,
+mcMemcpyKindkind) . . . . . . . . . . . . . . . . . . . . . . . . . 78
+2.10.3.4 mcError_t mcMemcpy2D (void * dst, size_t dpitch, const void *
+src,size_tspitch,size_twidth,size_theight,mcMemcpyKindkind) 78
+2.10.3.5 mcError_t mcMemcpy2DAsync (void * dst, size_t dpitch, const
+void * src, size_t spitch, size_t width, size_t height, mcMem‑
+cpyKindkind,mcStream_tstream) . . . . . . . . . . . . . . . . . 79
+2.10.3.6 mcError_t mcMemcpy2DUnaligned (const mc_Memcpy2D *
+pCopy) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 80
+2.10.3.7 mcError_t mcMemcpy3D (const struct mcMemcpy3DParms *
+pCopy) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 80
+2.10.3.8 mcError_t mcMemcpy3DAsync (const struct mcMem‑
+cpy3DParms*pCopy,mcStream_thStream) . . . . . . . . . . . . 80
+2.10.3.9 mcError_tmcMemcpy3DPeer(conststructmcMemcpy3DParms
+*pCopy) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 81
+2.10.3.10 mcError_t mcMemcpy3DPeerAsync (const struct mcMem‑
+cpy3DParms*pCopy,mcStream_thStream) . . . . . . . . . . . . 81
+2.10.3.11 mcError_t mcMemcpyAsync (void * dst, const void * src, size_t
+count,mcMemcpyKindkind,mcStream_tstream__dparm0) . . 81
+2.10.3.12 mcError_t mcMemcpyDtoD (mcDeviceptr_t dstDevice, mcDevi‑
+ceptr_tsrcDevice,size_tByteCount) . . . . . . . . . . . . . . . . . 82
+2.10.3.13 mcError_t mcMemcpyDtoDAsync (mcDeviceptr_t dstDevice,
+mcDeviceptr_t srcDevice, size_t ByteCount, mcStream_t
+hStream) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 83
+2.10.3.14 mcError_t mcMemcpyDtoH (void * dstHost, mcDeviceptr_t sr‑
+cDevice,size_tByteCount) . . . . . . . . . . . . . . . . . . . . . . 84
+2.10.3.15 mcError_t mcMemcpyDtoHAsync (void * dstHost, mcDevi‑
+ceptr_tsrcDevice,size_tByteCount,mcStream_thStream) . . . 85
+2.10.3.16 mcError_tmcMemcpyFromSymbol(void*dst,constvoid*sym‑
+bol, size_t sizeBytes, size_t offset __dparm0, mcMemcpyKind
+kind__dparmmcMemcpyDefault) . . . . . . . . . . . . . . . . . . 86
+2.10.3.17 mcError_tmcMemcpyFromSymbolAsync(void*dst,constvoid
+* symbol, size_t sizeBytes, size_t offset __dparm0, mcMem‑
+cpyKind kind __dparmmcMemcpyDefault, mcStream_t stream
+__dparmnullptr) . . . . . . . . . . . . . . . . . . . . . . . . . . . . 87
+2.10.3.18 mcError_t mcMemcpyHtoD (mcDeviceptr_t dstDevice, const
+void*srcHost,size_tByteCount) . . . . . . . . . . . . . . . . . . . 88
+2.10.3.19 mcError_t mcMemcpyHtoDAsync (mcDeviceptr_t dstDevice,
+constvoid*srcHost,size_tByteCount,mcStream_thStream) . . 89
+2.10.3.20 mcError_tmcMemcpyParam2D(constmc_Memcpy2D*pCopy) 90
+2.10.3.21 mcError_t mcMemcpyParam2DAsync (const mc_Memcpy2D *
+pCopy,mcStream_tstream__dparm0) . . . . . . . . . . . . . . . 90
+RD‑23021‑020‑F5_V03 沐曦专有信息 vi
+
+===== Page 9 =====
+MXMACA®运行时API参考
+2.10.3.22 mcError_tmcMemcpyPeer(void*dst,intdstDevice,constvoid
+*src,intsrcDevice,size_tsizeBytes) . . . . . . . . . . . . . . . . . 91
+2.10.3.23 mcError_tmcMemcpyPeerAsync(void*dst,intdstDevice,const
+void*src,intsrcDevice,size_tsizeBytes,mcStream_tstream) . . 92
+2.10.3.24 mcError_t mcMemcpyToSymbol (const void * symbol, const
+void * src, size_t sizeBytes, size_t offset __dparm0, mcMem‑
+cpyKindkind__dparmmcMemcpyDefault) . . . . . . . . . . . . . 93
+2.10.3.25 mcError_t mcMemcpyToSymbolAsync (const void * symbol,
+const void * src, size_t sizeBytes, size_t offset __dparm0,
+mcMemcpyKindkind__dparmmcMemcpyDefault,mcStream_t
+stream__dparmnullptr) . . . . . . . . . . . . . . . . . . . . . . . . 94
+2.10.3.26 mcError_t mcMemcpyWithStream (void * dst, const void * src,
+size_tsizeBytes,mcMemcpyKindkind,mcStream_tstream) . . . 95
+2.11 内存设置 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 96
+2.11.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 96
+2.11.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 96
+2.11.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 97
+2.11.3.1 mcError_tmcMemset(void*dst,intvalue,size_tsizeBytes) . . . 97
+2.11.3.2 mcError_tmcMemset2D(void*dst,size_tpitch,intvalue,size_t
+width,size_theight) . . . . . . . . . . . . . . . . . . . . . . . . . . 98
+2.11.3.3 mcError_tmcMemset2DAsync(void*dst,size_tpitch,intvalue,
+size_twidth,size_theight,mcStream_tstream) . . . . . . . . . . 98
+2.11.3.4 mcError_t mcMemset3D (struct mcPitchedPtr pitchedDevPtr,
+intvalue,structmcExtentextent) . . . . . . . . . . . . . . . . . . . 99
+2.11.3.5 mcError_tmcMemset3DAsync(structmcPitchedPtrpitchedDe‑
+vPtr,intvalue,structmcExtentextent,mcStream_tstream) . . . 99
+2.11.3.6 mcError_t mcMemsetAsync (void * dst, int value, size_t size‑
+Bytes,mcStream_tstream) . . . . . . . . . . . . . . . . . . . . . . 100
+2.11.3.7 mcError_t mcMemsetD16 (mcDeviceptr_t dstDevice, unsigned
+shortmValue,size_tmSize) . . . . . . . . . . . . . . . . . . . . . . 101
+2.11.3.8 mcError_t mcMemsetD16Async (mcDeviceptr_t dstDevice, un‑
+signedshortmValue,size_tmSize,mcStream_thStream) . . . . 101
+2.11.3.9 mcError_t mcMemsetD2D16 (mcDeviceptr_t dstDevice, size_t
+dstPitch,unsignedshortmValue,size_tmWidth,size_tmHeight) 102
+2.11.3.10 mcError_t mcMemsetD2D16Async (mcDeviceptr_t dstDevice,
+size_t dstPitch, unsigned short mValue, size_t mWidth, size_t
+mHeight,mcStream_thStream) . . . . . . . . . . . . . . . . . . . 103
+2.11.3.11 mcError_t mcMemsetD2D32 (mcDeviceptr_t dstDevice, size_t
+dstPitch,unsignedintmValue,size_tmWidth,size_tmHeight) . 104
+2.11.3.12 mcError_t mcMemsetD2D32Async (mcDeviceptr_t dstDevice,
+size_t dstPitch, unsigned int mValue, size_t mWidth, size_t
+mHeight,mcStream_thStream) . . . . . . . . . . . . . . . . . . . 105
+2.11.3.13 mcError_t mcMemsetD2D8 (mcDeviceptr_t dstDevice, size_t
+dstPitch,unsignedcharmValue,size_tmWidth,size_tmHeight) 106
+RD‑23021‑020‑F5_V03 沐曦专有信息 vii
+
+===== Page 10 =====
+MXMACA®运行时API参考
+2.11.3.14 mcError_t mcMemsetD2D8Async (mcDeviceptr_t dstDevice,
+size_t dstPitch, unsigned char mValue, size_t mWidth, size_t
+mHeight,mcStream_thStream) . . . . . . . . . . . . . . . . . . . 107
+2.11.3.15 mcError_t mcMemsetD32 (mcDeviceptr_t dstDevice, unsigned
+intmValue,size_tmSize) . . . . . . . . . . . . . . . . . . . . . . . 108
+2.11.3.16 mcError_t mcMemsetD32Async (mcDeviceptr_t dstDevice, un‑
+signedintmValue,size_tmSize,mcStream_thStream) . . . . . . 109
+2.11.3.17 mcError_t mcMemsetD8 (mcDeviceptr_t dstDevice, unsigned
+charmValue,size_tmSize) . . . . . . . . . . . . . . . . . . . . . . 110
+2.11.3.18 mcError_t mcMemsetD8Async (mcDeviceptr_t dstDevice, un‑
+signedcharmValue,size_tmSize,mcStream_thStream) . . . . . 111
+2.12 模块管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 112
+2.12.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 112
+2.12.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 112
+2.12.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 113
+2.12.3.1 mcError_t mcFuncGetAttribute (int * value, mcFunc‑
+tion_attributeattrib,mcFunction_thfunc) . . . . . . . . . . . . . 113
+2.12.3.2 mcError_tmcFuncGetModule(mcModule_t*module,mcFunc‑
+tion_tf) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 114
+2.12.3.3 mcError_t mcGetFuncBySymbol (mcFunction_t * functionPtr,
+constvoid*symbolPtr) . . . . . . . . . . . . . . . . . . . . . . . . 115
+2.12.3.4 mcError_t mcLinkAddData (mcLinkState_t state, mcJitInput‑
+Typetype, void*data, size_tsize, constchar*name, unsigned
+intnumOptions,mcJitOption*options,void**optionValues) . . 115
+2.12.3.5 mcError_t mcLinkAddFile (mcLinkState_t state, mcJitInput‑
+Type type, const char * path, unsigned int numOptions, mcJi‑
+tOption*options,void**optionValues) . . . . . . . . . . . . . . . 116
+2.12.3.6 mcError_t mcLinkComplete (mcLinkState_t state, void **
+dataOut,size_t*sizeOut) . . . . . . . . . . . . . . . . . . . . . . . 117
+2.12.3.7 mcError_t mcLinkCreate (unsigned int numOptions, mcJitOp‑
+tion*options,void**optionValues,mcLinkState_t*stateOut) . 117
+2.12.3.8 mcError_tmcLinkDestroy(mcLinkState_tstate) . . . . . . . . . . 118
+2.12.3.9 mcError_t mcModuleGetFunction (mcFunction_t * function,
+mcModule_tmodule,constchar*kname) . . . . . . . . . . . . . 118
+2.12.3.10 mcError_t mcModuleGetGlobal (mcDeviceptr_t * dptr, size_t *
+bytes,mcModule_thmod,constchar*name) . . . . . . . . . . . 119
+2.12.3.11 mcError_tmcModuleLoad(mcModule_t*module,constchar*
+fname) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 119
+2.12.3.12 mcError_t mcModuleLoadData (mcModule_t * module, const
+void*image) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 120
+2.12.3.13 mcError_tmcModuleLoadDataEx(mcModule_t*module,const
+void*image,unsignedintnumOptions,mcJitOption*options,
+void**optionValues) . . . . . . . . . . . . . . . . . . . . . . . . . . 120
+2.12.3.14 mcError_t mcModuleLoadFatBinary (mcModule_t * module,
+constvoid*fatbin) . . . . . . . . . . . . . . . . . . . . . . . . . . . 121
+RD‑23021‑020‑F5_V03 沐曦专有信息 viii
+
+===== Page 11 =====
+MXMACA®运行时API参考
+2.12.3.15 mcError_tmcModuleUnload(mcModule_tmodule) . . . . . . . . 121
+2.13 虚拟内存管理 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 122
+2.13.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 122
+2.13.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 122
+2.13.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 123
+2.13.3.1 mcError_tmcMemAddressFree(mcDeviceptr_tptr,size_tsize) . 123
+2.13.3.2 mcError_t mcMemAddressReserve (mcDeviceptr_t * ptr, size_t
+size, size_talignment, mcDeviceptr_taddr, unsignedlonglong
+flags). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 123
+2.13.3.3 mcError_t mcMemCreate (mcMemGenericAllocationHandle *
+handle, size_t size, const mcMemAllocationProp * prop, un‑
+signedlonglongflags) . . . . . . . . . . . . . . . . . . . . . . . . . 124
+2.13.3.4 mcError_t mcMemExportToShareableHandle (void * share‑
+ableHandle, mcMemGenericAllocationHandle handle, enum
+mcMemAllocationHandleType handleType, unsigned long long
+flags). . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 124
+2.13.3.5 mcError_t mcMemGetAccess (unsigned long long * flags, const
+structmcMemLocation*location,mcDeviceptr_tptr) . . . . . . 125
+2.13.3.6 mcError_t mcMemGetAllocationGranularity (size_t * granular‑
+ity, const mcMemAllocationProp * prop, mcMemAllocation‑
+Granularity_flagsoption) . . . . . . . . . . . . . . . . . . . . . . . 125
+2.13.3.7 mcError_t mcMemGetAllocationPropertiesFromHandle
+(mcMemAllocationProp * prop, mcMemGenericAllocation‑
+Handlehandle) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 125
+2.13.3.8 mcError_t mcMemImportFromShareableHandle (mcMem‑
+GenericAllocationHandle * handle, void * shareableHandle,
+enummcMemAllocationHandleTypeshHandleType) . . . . . . . 126
+2.13.3.9 mcError_t mcMemMap (mcDeviceptr_t ptr, size_t size, size_t
+offset, mcMemGenericAllocationHandle handle, unsigned long
+longflags) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 126
+2.13.3.10 mcError_t mcMemRelease (mcMemGenericAllocationHandle
+handle) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 126
+2.13.3.11 mcError_t mcMemRetainAllocationHandle (mcMemGenericAl‑
+locationHandle*handle,void*addr) . . . . . . . . . . . . . . . . 127
+2.13.3.12 mcError_t mcMemSetAccess (mcDeviceptr_t ptr, size_t size,
+conststructmcMemAccessDesc*desc,size_tcount) . . . . . . . 127
+2.13.3.13 mcError_tmcMemUnmap(mcDeviceptr_tptr,size_tsize) . . . . 127
+2.14 流序内存分配器 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 128
+2.14.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 128
+2.14.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 128
+2.14.3 函数介绍 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 129
+2.14.3.1 mcError_tmcFreeAsync(void*devPtr,mcStream_thStream) . . 129
+2.14.3.2 mcError_t mcMallocAsync (void ** devPtr, size_t size, mc‑
+Stream_thStream) . . . . . . . . . . . . . . . . . . . . . . . . . . . 130
+RD‑23021‑020‑F5_V03 沐曦专有信息 ix
+
+===== Page 12 =====
+MXMACA®运行时API参考
+2.14.3.3 mcError_t mcMallocFromPoolAsync (void ** ptr, size_t size,
+mcMemPool_tmemPool,mcStream_tstream) . . . . . . . . . . 131
+2.14.3.4 mcError_t mcMemAllocAsync (mcDeviceptr_t * dptr, size_t
+bytesize,mcStream_thStream) . . . . . . . . . . . . . . . . . . . 132
+2.14.3.5 mcError_t mcMemAllocFromPoolAsync (mcDeviceptr_t * dptr,
+size_tbytesize,mcMemPool_tpool,mcStream_thStream) . . . 133
+2.14.3.6 mcError_tmcMemFreeAsync(mcDeviceptr_tdptr,mcStream_t
+hStream) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 134
+2.14.3.7 mcError_tmcMemPoolCreate(mcMemPool_t*memPool,const
+structmcMemPoolProps*poolProps) . . . . . . . . . . . . . . . . 134
+2.14.3.8 mcError_tmcMemPoolDestroy(mcMemPool_tmemPool) . . . . 135
+2.14.3.9 mcError_tmcMemPoolExportPointer(structmcMemPoolPtrEx‑
+portData*exportData,void*ptr) . . . . . . . . . . . . . . . . . . 136
+2.14.3.10 mcError_t mcMemPoolExportToShareableHandle (void *
+sharedHandle, mcMemPool_t memPool, enum mcMemAlloca‑
+tionHandleTypehandleType,unsignedintflags) . . . . . . . . . . 136
+2.14.3.11 mcError_t mcMemPoolGetAccess (enum mcMemAccessFlags *
+flags,mcMemPool_tmemPool,structmcMemLocation*location) 137
+2.14.3.12 mcError_t mcMemPoolGetAttribute (mcMemPool_t memPool,
+enummcMemPoolAttrattr,void*value) . . . . . . . . . . . . . . 138
+2.14.3.13 mcError_t mcMemPoolImportFromShareableHandle (mcMem‑
+Pool_t * memPool, void * sharedHandle, enum mcMemAlloca‑
+tionHandleTypehandleType,unsignedintflags) . . . . . . . . . . 138
+2.14.3.14 mcError_t mcMemPoolImportPointer (void ** ptr, mcMem‑
+Pool_tmemPool,structmcMemPoolPtrExportData*exportData) 139
+2.14.3.15 mcError_t mcMemPoolSetAccess (mcMemPool_t memPool,
+conststructmcMemAccessDesc*descList,size_tcount) . . . . . 140
+2.14.3.16 mcError_t mcMemPoolSetAttribute (mcMemPool_t memPool,
+enummcMemPoolAttrattr,void*value) . . . . . . . . . . . . . . 140
+2.14.3.17 mcError_tmcMemPoolTrimTo(mcMemPool_tmemPool,size_t
+minBytesToKeep) . . . . . . . . . . . . . . . . . . . . . . . . . . . . 141
+2.15 流内存操作 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 142
+2.15.1 模块描述 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 142
+2.15.2 函数 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 142
+3数据结构和数据字段 143
+4附录 144
+4.1 术语/缩略语 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 144
+RD‑23021‑020‑F5_V03 沐曦专有信息 x
+
+===== Page 13 =====
+MXMACA®运行时API参考
+更新记录
+版本 日期 更新说明
+V03 2024‑05‑07 更新以下章节：
+2.4.3.7mcError_t mcFuncGetAttributes (struct
+mcFuncAttributes*attr,constvoid*func)
+2.12.3.1 mcError_t mcFuncGetAttribute (int *
+value, mcFunction_attribute attrib, mcFunc‑
+tion_thfunc)
+V02 2024‑03‑15 新增曦云®系列GPU产品信息
+V01 2023‑10‑16 首次发布
+RD‑23021‑020‑F5_V03 沐曦专有信息 xi
+
+===== Page 14 =====
+MXMACA®运行时API参考
+1MXMACA运行时简介
+MXMACA®运行时（Runtime）API提供在主机上执行的C和C++函数，用于分配和释放设备内存，在主
+机内存和设备内存之间传输数据，以及管理具有多个设备的系统。本文档介绍了MXMACA驱动提供的所
+有运行时API。
+1.1常规行为 ‑流同步
+1.1.1默认流
+当0作为mcStream_t 传递或由隐式操作流的API传递时，使用的默认流可以配置为具有遗留（legacy）
+同步行为或每线程（per‑thread）同步行为，详细信息请参见 1.1.1.1遗留默认流 和1.1.1.2每线程默认
+流。
+可以使用以下任一选项控制行为。
+默认流的行为有两种控制方法。
+•编译时使用mxcc选项 --default-stream ：
+mxcc–x maca --default-stream {legacy|null|per-thread} –my_code.cpp –o my_app
+•在包含任意MXMACA头文件之前，可通过定义 MACA_API_Per_thread_DEFAULT_STREAM 宏来
+启用每线程行为：
+#define MACA_API_PER_THREAD_DEFAULT_STREAM
+#include <mc_runtime_api.h>
+1.1.1.1 遗留默认流
+遗留默认流是一个隐式流，它与同一个 mcContext 中除非阻塞流之外的所有流同步，如下所述。对于
+仅使用运行时 API 的应用程序，每个设备将有一个上下文。当在遗留流中执行操作（如核函数启动或
+mcStreamWaitEvent ）时，遗留流先等待所有阻塞流，该操作在遗留流中排队进行，然后所有阻塞流
+等待遗留流。
+例如，运行以下代码，先在流 my_stream 中启动内核 my_kernel_1 ，在遗留流中启动内核
+my_kernel_2 ，然后在流 my_stream 中启动内核 my_kernel_3 ：
+my_kernel_1 <<<1,1,0,my_stream >>>();
+my_kernel_2 <<<1,1>>>();
+my_kernel_3 <<<1,1,0,my_stream >>>()
+产生的结果行为是： my_kernel_2 会阻塞 my_kernel_1 ，且my_kernel_3 会阻塞 my_kernel_2 。
+可以使用 mcStreamNonBlocking 标志和流创建API来创建不与遗留流同步的非阻塞流。
+1 MXMACA运行时简介 沐曦专有信息 RD‑23021‑020‑F5_V03 | 1
+
+===== Page 15 =====
+MXMACA®运行时API参考
+可以通过 mcStream_t 句柄mcStreamLegacy 显式使用遗留默认流。
+1.1.1.2 每线程默认流
+每线程默认流是线程和 mcContext 本地的隐式流，不与其他流同步（正如显式创建的流） 。每线程默认
+流不是非阻塞流，如果在程序中使用遗留默认流和每线程默认流，它将与遗留默认流同步。
+可以通过 mcStream_t 句柄mcStreamPerThread 显式使用每线程默认流。
+1.2常规行为 ‑API同步
+运行时API提供同步和异步形式的memcpy和memset函数，后者具有Async后缀。因为每个函数都
+可能会表现出同步或异步行为，具体取决于传递给函数的参数。
+1.2.1Memcpy
+在运行时API参考文档中，每个memcpy函数都被分为同步或异步，定义如下。
+1.2.1.1 同步
+•所有涉及同一内存区域的传输相对于主机都是完全同步的。
+•对于从分页（pageable）主机内存到设备内存的传输，启动复制前执行流同步。一旦分页缓冲区被复
+制到分级存储，用于到设备内存的DMA传输，该函数就会返回，但DMA到目标内存的传输可能尚未
+完成。
+•对于从固页（pinned）主机内存到设备内存的传输，该函数相对于主机是同步的。
+•对于从设备内存到分页或固页主机内存的传输，该函数仅在复制完成后返回。
+•对于从设备内存到设备内存的传输，不执行主机端同步。
+•对于从任意主机内存到任意主机内存的传输，该函数相对于主机是完全同步的。
+1.2.1.2 异步
+•对于从设备内存到分页主机内存的传输，该函数仅在复制完成后返回。
+•对于从任意主机内存到任意主机内存的传输，该函数相对于主机是完全同步的。
+•如果必须先将分页内存暂存到固页内存，MXMACA驱动可以与流同步，并将副本暂存到固页内存。
+•对于其他所有传输，该函数是完全异步的。
+1 MXMACA运行时简介 沐曦专有信息 RD‑23021‑020‑F5_V03 | 2
+
+===== Page 16 =====
+MXMACA®运行时API参考
+1.2.2Memset
+同步memset函数相对于主机是异步的，除非目标是固页主机内存或统一内存区域，在这种情况下，它
+们是完全同步的。异步版本相对于主机始终是异步的。
+1.2.3核函数启动
+核函数启动相对于主机是异步的。有关并发内核执行和数据传输的详细信息，参见《曦云®系列通用
+GPU运行时API编程指南》 。
+1 MXMACA运行时简介 沐曦专有信息 RD‑23021‑020‑F5_V03 | 3
+
+===== Page 17 =====
+MXMACA®运行时API参考
+2MXMACA运行时API模块
+2.1初始化
+2.1.1模块描述
+本章节介绍MXMACA运行时API的初始化函数。
+2.1.2函数
+mcError_t mcInit(unsignedintflags)
+显式初始化MXMACA。
+2.1.3函数介绍
+2.1.3.1 mcError_tmcInit(unsignedintflags)
+显式初始化MXMACA。
+参数
+inflagsMC的初始化标志
+返回值
+mcErrorInvalidValue,mcSuccess
+初始化MXMACA运行时设备和上下文，并且必须在其他MCAPI之前调用。如果未调用mcInit，则大多
+数MCAPI将隐式调用mcInit。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 4
+
+===== Page 18 =====
+MXMACA®运行时API参考
+2.2设备管理
+2.2.1模块描述
+本章节介绍MXMACA运行时API的设备管理函数。
+2.2.2函数
+•mcError_t mcDeviceGetUuid (mcUuid_t*uuid,mcDevice_tdevice)
+返回设备的UUID。
+•mcError_t mcChooseDevice (int*deviceId,const mcDeviceProp_t *prop)
+选择最符合条件的设备。
+•mcError_t mcDeviceGetAttribute (int*value,enummcDeviceAttribute_tattr,intdeviceId)
+查询特定的设备属性。
+•mcError_t mcDeviceGetLimit (size_t*pValue,enummcLimit_tlimit)
+获取当前设备的资源限制。
+•mcError_t mcDeviceGetP2PAttribute (int*value,enummcDeviceP2PAttrattr,intsrcDevice,int
+dstDevice)
+查询两个设备之间链接的属性。
+•mcError_t mcDeviceGetPCIBusId (char*pciBusId,intlen,intdevice)
+返回设备的PCI总线ID字符串。
+•mcError_t mcDeviceGetSharedMemConfig (enummcSharedMemConfig*pConfig)
+返回当前设备的共享内存配置。
+•mcError_t mcDeviceGetStreamPriorityRange (int*leastPriority,int*greatestPriority)
+返回优先级范围。
+•mcError_t mcDeviceReset (void)
+复位当前设备到默认状态。
+•mcError_t mcDeviceSetCacheConfig (enummcFuncCache_tcacheConfig)
+设置当前设备的首选缓存配置。
+•mcError_t mcDeviceSetSharedMemConfig (enummcSharedMemConfigconfig)
+设置当前设备的共享内存配置。
+•mcError_tmcDeviceSynchronize(void)
+等待当前设备上的所有活跃流完成。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 5
+
+===== Page 19 =====
+MXMACA®运行时API参考
+•mcError_t mcGetDevice (int*deviceId)
+返回当前正在使用的设备ID。
+•mcError_t mcGetDeviceCount (int*count)
+返回具有计算能力的设备的数量。
+•mcError_t mcGetDeviceFlags (unsignedint*flags)
+获取为当前设备设置的标志。
+•mcError_t mcGetDeviceProperties (mcDeviceProp_t*prop,intdeviceId)
+返回计算设备的设备属性。
+•mcError_t mcSetDevice (intdeviceId)
+将默认设备设置为用于此线程的后续MCAPI调用。
+•mcError_t mcSetDeviceFlags (unsignedintflag)
+当前设备行为根据传递的标志进行变更。
+•mcError_t mcSetValidDevices (int*deviceArray,intlen)
+从指定的设备列表中选择一个有效设备作为当前设备。
+•mcError_t mcDeviceGet (mcDevice_t*device,intordinal)
+返回计算设备的句柄。
+•mcError_t mcDeviceGetName (char*name,intlen,mcDevice_tdevice)
+返回设备指定的GPU设备的产品名称。
+•mcError_t mcDeviceTotalMem (size_t*totmem,mcDevice_tdeivce)
+返回设备上的内存总量。
+•mcError_t mcDeviceGetDefaultMemPool (mcMemPool_t*memPool,mcDevice_tdeivce)
+返回设备的默认内存池（mempool） 。
+•mcError_t mcDeviceGetMemPool (mcMemPool_t*memPool,mcDevice_tdeivce)
+获取设备的当前内存池。
+•mcError_t mcDeviceSetLimit (enummcLimit_tlimit,size_tvalue)
+设置当前设备的资源限制。
+•mcError_t mcDeviceGetLuid (char*luid,unsignedint*deviceNodeMask,mcDevice_tdev)
+返回设备的LUID和设备节点掩码。
+•mcError_t mcDeviceSetMemPool (mcDevice_tdev,mcMemPool_tpool)
+设置设备的当前内存池。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 6
+
+===== Page 20 =====
+MXMACA®运行时API参考
+2.2.3函数介绍
+2.2.3.1 mcError_tmcChooseDevice(int*deviceId,constmcDeviceProp_t*prop)
+选择最符合条件的设备。
+参数
+outdeviceId 设备ID：0,1,2
+inprop 设备属性指针
+返回值
+mcSuccess,mcErrorInvalidValue
+返回与deviceID匹配的设备的详细属性信息，属性详细信息项包括：
+totalGlobalMem, sharedMemPerBlock, regsPerBlock, warpSize, maxThreadsPerBlock, totalCon‑
+stMem, multiProcessorCount, l2CacheSize, maxThreadsPerMultiProcessor, memoryClockRate,
+memoryBusWidth
+2.2.3.2 mcError_tmcDeviceGet(mcDevice_t*device,intordinal)
+返回计算设备的句柄。
+参数
+outdevice 设备句柄
+inordinal 设备ID，范围为：0… mcGetDeviceCount()
+返回值
+mcSuccess,#mcErrorInavlidDevice
+在*device中返回一个设备句柄，由范围 [0,mcGetDeviceCount()‑1] 内的序号给定。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 7
+
+===== Page 21 =====
+MXMACA®运行时API参考
+2.2.3.3 mcError_t mcDeviceGetAttribute (int * value, enum mcDeviceAttribute_t attr, int
+deviceId)
+查询特定的设备属性。
+参数
+outvalue 指向要返回的值的指针
+inattr 要查询的属性
+indeviceId 要查询信息的设备ID
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidValue
+在*value中返回设备device上属性attr的整数值。支持的属性在mcDeviceAttribute_t中指定：
+•::mcDevAttrMaxThreadsPerBlock: 每个块的最大线程数
+•::mcDevAttrMaxBlockDimX:块的最大x维度
+•::mcDevAttrMaxBlockDimY:块的最大y维度
+•::mcDevAttrMaxBlockDimZ:块的最大z维度
+•::mcDevAttrMaxGridDimX:网格的最大x维度
+•::mcDevAttrMaxGridDimY:网格的最大y维度
+•::mcDevAttrMaxGridDimZ:网格的最大z维度
+•::mcDevAttrMaxSharedMemoryPerBlock: 线程块可用的最大共享内存容量，以字节（byte）为单位
+•::mcDevAttrTotalConstantMemory: 设备上可用于MCC内核中 constant 变量的内存，以字节为单
+位
+•::mcDevAttrWarpSize: 线程中的扭曲大小
+•::mcDevAttrMaxPitch: 内存复制函数允许的最大间距（pitch） ，以字节为单位，这些函数涉及通过
+mcMallocPitch() 分配的内存区域
+•::mcDevAttrMaxTexture1DWidth: 最大一维（1D）纹理宽度
+•::mcDevAttrMaxTexture1DLinearWidth: 绑定到线性存储器的一维纹理的最大宽度
+•::mcDevAttrMaxTexture1DMipmappedWidth: 最大mipmapped一维纹理宽度
+•::mcDevAttrMaxTexture2DWidth: 最大二维（2D）纹理宽度
+•::mcDevAttrMaxTexture2DHeight: 最大二维纹理高度
+•::mcDevAttrMaxTexture2DLinearWidth: 绑定到线性存储器的二维纹理的最大宽度
+•::mcDevAttrMaxTexture2DLinearHeight: 绑定到线性存储器的二维纹理的最大高度
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 8
+
+===== Page 22 =====
+MXMACA®运行时API参考
+•::mcDevAttrMaxTexture2DLinearPitch: 绑定到线性存储器的二维纹理的最大间距，以字节为单位
+•::mcDevAttrMaxTexture2DMipmappedWidth: 最大mipmapped二维纹理宽度
+•::mcDevAttrMaxTexture2DMipmappedHeight: 最大mipmapped二维纹理高度
+•::mcDevAttrMaxTexture3DWidth: 最大三维（3D）纹理宽度
+•::mcDevAttrMaxTexture3DHeight: 最大三维纹理高度
+•::mcDevAttrMaxTexture3DDepth: 最大三维纹理深度
+•::mcDevAttrMaxTexture3DWidthAlt: 备用最大三维纹理宽度，如果不支持备用最大三维理尺寸，则
+为0
+•::mcDevAttrMaxTexture3DHeightAlt: 备用最大三维纹理高度，如果不支持备用最大三维理尺寸，则
+为0
+•::mcDevAttrMaxTexture3DDepthAlt: 备用最大三维纹理深度，如果不支持备用最大三维理尺寸，则
+为0
+•::mcDevAttrMaxTextureCubemapWidth: 最大立方体贴图（cubemap）纹理宽度或高度
+•::mcDevAttrMaxTexture1DLayeredWidth: 最大一维分层纹理宽度
+•::mcDevAttrMaxTexture1DLayeredLayers: 一维分层纹理中的最大层数
+•::mcDevAttrMaxTexture2DLayeredWidth: 最大二维分层纹理宽度
+•::mcDevAttrMaxTexture2DLayeredHeight: 最大二维分层纹理高度
+•::mcDevAttrMaxTexture2DLayeredLayers: 二维分层纹理中的最大层数
+•::mcDevAttrMaxTextureCubemapLayeredWidth: 最大立方体贴图分层纹理宽度或高度
+•::mcDevAttrMaxTextureCubemapLayeredLayers: 立方体贴图分层纹理中的最大层数
+•::mcDevAttrMaxSurface1DWidth: 最大一维表面宽度
+•::mcDevAttrMaxSurface2DWidth: 最大二维表面宽度
+•::mcDevAttrMaxSurface2DHeight: 最大二维表面高度
+•::mcDevAttrMaxSurface3DWidth: 最大三维表面宽度
+•::mcDevAttrMaxSurface3DHeight: 最大三维表面高度
+•::mcDevAttrMaxSurface3DDepth: 最大三维表面深度
+•::mcDevAttrMaxSurface1DLayeredWidth: 最大一维分层表面宽度
+•::mcDevAttrMaxSurface1DLayeredLayers: 一维分层表面中的最大层数
+•::mcDevAttrMaxSurface2DLayeredWidth: 最大二维分层表面宽度
+•::mcDevAttrMaxSurface2DLayeredHeight: 最大二维分层表面高度
+•::mcDevAttrMaxSurface2DLayeredLayers: 二维分层表面中的最大层数
+•::mcDevAttrMaxSurfaceCubemapWidth: 最大立方体贴图表面宽度
+•::mcDevAttrMaxSurfaceCubemapLayeredWidth: 最大立方体贴图分层表面宽度
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 9
+
+===== Page 23 =====
+MXMACA®运行时API参考
+•::mcDevAttrMaxSurfaceCubemapLayeredLayers: 立方体贴图分层表面中的最大层数
+•::mcDevAttrMaxRegistersPerBlock: 线程块可用的32位寄存器的最大数量
+•::mcDevAttrClockRate: 峰值时钟频率，以千赫兹（kilohertz）为单位
+•::mcDevAttrTextureAlignment: 对齐要求，与::textureAlign字节对齐的纹理基址不需要应用于纹理
+提取的偏移量（offset）
+•::mcDevAttrTexturePitchAlignment: 对绑定到pitched内存的二维纹理引用的间距对齐要求
+•::mcDevAttrGpuOverlap: 如果设备可以在执行内核时在主机和设备之间并发复制内存，则为1；如果
+不能，则为0
+•::mcDevAttrMultiProcessorCount: 设备上的多处理器数量
+•::mcDevAttrKernelExecTimeout: 如果在设备上执行的内核有运行时间限制，则为1；如果没有，则
+为0
+•::mcDevAttrIntegrated: 如果设备与内存子系统集成，则为1；如果没有，则为0
+•::mcDevAttrCanMapHostMemory: 如果设备可以将主机内存映射到 MC 地址空间，则为 1；如果不
+能，则为0
+•::mcDevAttrComputeMode: 设备当前所处的计算模式。可用模式如下：
+•mcComputeModeDefault: 默认（default）模式，设备不受限制，多个线程可以对此设备使用
+mcSetDevice ()
+•mcComputeModeExclusive: 计算独占（compute‑exclusive）模式，只有一个线程能够对此设备使
+用mcSetDevice()
+•mcComputeModeProhibited: 禁止计算（compute‑prohibited）模式，任何线程都不能对此设备使
+用mcSetDevice()
+•mcComputeModeExclusiveProcess: 计算独占进程（compute‑exclusive‑process）模式，一个进程
+中的众多线程能够对此设备使用 mcSetDevice()
+•::mcDevAttrConcurrentKernels: 如果设备支持在同一个上下文中同时执行多个内核，则为1；如果
+不能，则为0。不保证多个内核将同时驻留在设备上，因此不应依赖此功能来确保正确性
+•::mcDevAttrEccEnabled: 如果在设备上启用了纠错，则为1；如果设备禁用或不支持纠错，则为0
+•::mcDevAttrPciBusId: 设备的PCI总线标识符
+•::mcDevAttrPciDeviceId: 设备的PCI设备（也称为插槽）标识符
+•::mcDevAttrMemoryClockRate: 峰值内存时钟频率，以千赫兹为单位
+•::mcDevAttrGlobalMemoryBusWidth: 全局内存总线宽度，以位（bit）为单位
+•::mcDevAttrL2CacheSize: L2缓存的大小，以字节为单位。如果设备没有L2缓存，则为0
+•::mcDevAttrMaxThreadsPerMultiProcessor: 每个多处理器的最大线程数
+•::mcDevAttrUnifiedAddressing: 如果设备与主机共享统一地址空间，则为1；如果不是，则为0
+•::mcDevAttrComputeCapabilityMajor: 计算能力主版本号
+•::mcDevAttrComputeCapabilityMinor: 计算能力次版本号
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 10
+
+===== Page 24 =====
+MXMACA®运行时API参考
+•::mcDevAttrStreamPrioritiesSupported: 如果设备支持流优先级，则为1；如果不支持，则为0
+•::mcDevAttrGlobalL1CacheSupported: 如果设备支持在L1缓存中缓存全局变量，则为1；如果不支
+持，则为0
+•::mcDevAttrLocalL1CacheSupported: 如果设备支持在L1缓存中缓存本地变量，则为1；如果不支
+持，则为0
+•::mcDevAttrMaxSharedMemoryPerMultiprocessor: 多处理器可用的最大共享内存容量，以字节为
+单位。此数量由所有驻留在多处理器上的线程块同时共享
+•::mcDevAttrMaxRegistersPerMultiprocessor: 多处理器可用的32位寄存器的最大数量。此数量由所
+有驻留在多处理器上的线程块同时共享
+•::mcDevAttrManagedMemory: 如果设备支持分配托管内存（managedmemory） ，则为1；如果不
+支持，则为0
+•::mcDevAttrIsMultiGpuBoard: 如果设备位于多GPU板上，则为1；如果不是，则为0
+•::mcDevAttrMultiGpuBoardGroupID:同一个多GPU板上一组设备的唯一标识符
+•::mcDevAttrHostNativeAtomicSupported: 如果设备和主机之间的链接支持本机原子操作（atomic
+operation） ，则为1
+•::mcDevAttrSingleToDoublePrecisionPerfRatio: 单精度性能（每秒浮点运算）与双精度性能的比例
+•::mcDevAttrPageableMemoryAccess: 如果设备无需在其上调用mcHostRegister就支持连贯访问分
+页内存，则为1；否则为0
+•::mcDevAttrConcurrentManagedAccess: 如果设备可以与CPU同时连贯访问托管内存，则为1；否
+则为0
+•::mcDevAttrComputePreemptionSupported: 如果设备支持计算抢占（ComputePreemption） ，则
+为1；如果不支持，则为0
+•::mcDevAttrCanUseHostPointerForRegisteredMem: 如果设备可以访问与CPU位于相同虚拟地址的
+主机注册内存，则为1；否则为0
+•::mcDevAttrCooperativeLaunch: 如果设备支持通过 mcLaunchCooperativeKernel 启动合作内
+核，则为1；否则为0
+•::mcDevAttrCooperativeMultiDeviceLaunch: 如果设备支持通过 mcLaunchCooperativeKernel‑
+MultiDevice 启动合作内核，则为1；否则为0
+•::mcDevAttrCanFlushRemoteWrites: 如果设备支持刷新未完成的远程写入，则为1；否则为0
+•::mcDevAttrHostRegisterSupported: 如果设备支持通过 mcHostRegister 进行主机内存注册，则为
+1；否则为0
+•::mcDevAttrPageableMemoryAccessUsesHostPageTables: 如果设备通过主机的页表访问分页内存，
+则为1；否则为0
+•::mcDevAttrDirectManagedMemAccessFromHost: 如果主机无需迁移就可直接访问设备上的托管内
+存，则为1；否则为0
+•::mcDevAttrMaxSharedMemoryPerBlockOptin: 设备上每个块共享内存的最大容量。使用 mcFunc‑
+SetAttribute 时可以选择此值
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 11
+
+===== Page 25 =====
+MXMACA®运行时API参考
+•::mcDevAttrMaxBlocksPerMultiprocessor: 多处理器上可存在的线程块的最大数量
+•::mcDevAttrMaxPersistingL2CacheSize: 最大L2持久性线路容量设置，以字节为单位
+•::mcDevAttrMaxAccessPolicyWindowSize: mcAccessPolicyWindow::num_bytes的最大值
+•::mcDevAttrReservedSharedMemoryPerBlock: MC驱动为每个块预留的共享内存，以字节为单位
+•::mcDevAttrSparseMcArraySupported: 如果设备支持稀疏MC数组和稀疏MCmipmapped数组，则
+为1
+•::mcDevAttrHostRegisterReadOnlySupported: 设备支持使用 mcHostRegister 标志 mcHostReg‑
+isterReadOnly来注册内存，此内存必须以只读方式映射到GPU
+•::mcDevAttrMemoryPoolsSupported: 如果设备支持使用mcMallocAsync和mcMemPool系列API，
+则为1；否则为0
+•::mcDevAttrGPUDirectRDMASupported: 如果设备支持GPUDirectRDMAAPI，则为1；否则为0
+•::mcDevAttrGPUDirectRDMAFlushWritesOptions: 要根据 mcFlushGPUDirectRDMAWritesOptions
+枚举进行解释的位掩码
+•::mcDevAttrGPUDirectRDMAWritesOrdering: 有关数值， 请参见mcGPUDirectRDMAWritesOrdering
+枚举
+•::mcDevAttrMemoryPoolSupportedHandleTypes: 基内存池的IPC支持的句柄类型的位掩码
+•::mcDevAttrDeferredMappingMcArraySupported: 如 果 设 备 支 持 延 迟 映 射 MC 数 组 和 MC
+mipmapped数组，则为1
+2.2.3.4 mcError_t mcDeviceGetDefaultMemPool (mcMemPool_t * memPool, mcDevice_t
+deivce)
+返回设备的默认内存池。
+参数
+outmemPool 返回的默认内存池
+indevice 设备句柄
+返回值
+mcSuccess,#mcErrorInavlidDevice,#mcErrorInavlidValue,mcErrorNotSupported
+设备的默认内存池包含该设备的设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 12
+
+===== Page 26 =====
+MXMACA®运行时API参考
+2.2.3.5 mcError_tmcDeviceGetLimit(size_t*pValue,enummcLimit_tlimit)
+获取当前设备的资源限制。
+参数
+outpValue 返回查询待限制类型的当前大小
+inlimit 要查询的限制类型
+返回值
+mcSuccess,mcErrorUnsupportedLimit,mcErrorInvalidValue
+在*pValue中返回限制的当前大小。支持的::mcLimit_t值为：
+•mcLimitStackSize：每个GPU线程的堆栈大小，以字节为单位
+•mcLimitPrintfFifoSize：::printf()设备系统调用使用的共享FIFO的大小，以字节为单位
+•mcLimitMallocHeapSize：::malloc()和::free()设备系统调用使用的堆的大小，以字节为单位
+•mcLimitDevRuntimeSyncDepth：线程可以调用设备运行时 mcDeviceSynchronize() 以等待子网
+格启动完成的最大网格深度
+•mcLimitDevRuntimePendingLaunchCount：未完成的设备运行时启动的最大数量
+•mcLimitMaxL2FetchGranularity: L2缓存获取粒度（fetchgranularity）
+•mcLimitPersistingL2CacheSize: 持久性L2缓存大小，以字节为单位
+注解:目前，仅mcLimitMallocHeapSize可用。
+2.2.3.6 mcError_t mcDeviceGetLuid (char * luid, unsigned int * deviceNodeMask, mcDe‑
+vice_tdev)
+返回设备的LUID和设备节点掩码。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 13
+
+===== Page 27 =====
+MXMACA®运行时API参考
+参数
+luid 返回的LUID
+deviceNodeMask 返回的设备节点掩码
+dev 要获取标识符字符串的设备ID
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDevice
+返回标识信息（luid和deviceNodeMask） ，以允许匹配设备与图形API。
+2.2.3.7 mcError_tmcDeviceGetMemPool(mcMemPool_t*memPool,mcDevice_tdeivce)
+获取设备的当前内存池。
+参数
+outmemPool 返回的内存池
+indevice 设备句柄
+返回值
+mcSuccess,#mcErrorInavlidValue,mcErrorNotSupported
+返回为该设备提供给 mcDeviceSetMemPool 的最后一个池；如果从未调用过 mcDeviceSetMem‑
+Pool，则返回设备的默认内存池。默认情况下，当前内存池是设备的默认内存池，否则必须使用
+mcDeviceSetMemPool 设置返回的池。
+2.2.3.8 mcError_tmcDeviceGetName(char*name,intlen,mcDevice_tdevice)
+返回设备指定的GPU设备的产品名称。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 14
+
+===== Page 28 =====
+MXMACA®运行时API参考
+参数
+outname 设备的产品名称
+inlen 设备的产品名称长度
+indevice 设备ID，范围为：0… mcGetDeviceCount()
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorInavlidDevice
+返回一个ASCII字符串，该字符串在name指向的以 \0结尾的字符串中标识设备dev。len指定返回字
+符串的最大长度。
+2.2.3.9 mcError_t mcDeviceGetP2PAttribute (int * value, enum mcDeviceP2PAttr attr, int
+srcDevice,intdstDevice)
+查询两个设备之间链接的属性。
+参数
+invalue 请求属性的返回值
+inattrib srcDevice和dstDevice之间链接的请求属性
+insrcDevice 目标链接的源设备
+indstDevice 目标链接的目标设备
+返回值
+mcSuccess,#mcErrorInavlidDevice,mcErrorInvalidValue
+在*value中返回srcDevice和dstDevice之间链接的请求属性attrib的值。支持的属性如下：
+•mcDevP2PAttrPerformanceRank: 指示两个设备之间链路性能的相对值。值越低，表示性能越好。0
+表示性能最高的链接。
+•mcDevP2PAttrAccessSupported: 如果启用了端对端访问，则为1。
+•mcDevP2PAttrNativeAtomicSupported: 如果支持通过链路执行本机原子操作，则为1。
+•mcDevP2PAttrMcArrayAccessSupported: 如果支持通过链接访问MC数组，则为1。
+返回值如下：
+•如果srcDevice或dstDevice无效，或者它们表示相同的设备，返回mcErrorInvalidDevice。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 15
+
+===== Page 29 =====
+MXMACA®运行时API参考
+•如果attr无效，或者value为空指针，返回mcErrorInvalidValue。
+•如果成功获取attr信息，返回mcSuccess。
+2.2.3.10 mcError_tmcDeviceGetPCIBusId(char*pciBusId,intlen,intdevice)
+返回设备的PCI总线ID字符串。
+参数
+outpciBusId 返回的设备的标识符字符串，格式如下：[domain]:[bus]:[device].[function]，
+其中domain、bus、device和function都是十六进制值。pciBusId应该足够
+大以存储13个字符，包括NULL终止符。
+inlen 要存储在名称中的字符串的最大长度
+indevice 要获取标识符字符串的设备
+返回值
+mcSuccess,#mcErrorInavlidDevice,#mcErrorInavlidValue
+返回一个ASCII字符串，该字符串在pciBusId指向的以 \0结尾的字符串中标识设备dev。len指定返
+回字符串的最大长度。
+2.2.3.11 mcError_t mcDeviceGetSharedMemConfig (enum mcSharedMemConfig * pCon‑
+fig)
+返回当前设备的共享内存配置。
+参数
+outpConfig 返回的缓存配置
+返回值
+mcSuccess,mcErrorInvalidValue
+此函数将在pConfig中返回当前设备上共享内存存储体（bank）的当前大小。
+返回的存储体配置可以是：
+•mcSharedMemBankSizeFourByte：共享内存存储体宽为4个字节
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 16
+
+===== Page 30 =====
+MXMACA®运行时API参考
+•mcSharedMemBankSizeEightByte：共享内存存储体宽度为8字节
+注解:当前设备唯一支持的共享内存配置是mcSharedMemBankSizeFourByte。
+2.2.3.12 mcError_t mcDeviceGetStreamPriorityRange (int * leastPriority, int * greatest‑
+Priority)
+返回优先级范围。
+参数
+in,out leastPriority 返回指向与最低优先级相对应的值的指针
+in,out greatestPriority 返回指向与最高优先级相对应的值的指针
+返回值
+mcSuccess
+在*leastPriority和*greatestPriority中返回分别对应于最低和最高流优先级的数值。流优先级遵循约
+定：数字越低，优先级越高。
+有意义的流优先级范围由 [*greatestPriority, *leastPriority] 给出。如果用户尝试创建优先级值超出
+由此 API 指定的有意义范围的流，优先级会自动降低或提高到 *leastPriority或 *greatestPriority。有
+关创建优先级流的详情，参见mcStreamCreateWithPriority。如果不需要该值，则可以将NULL传入
+*leastPriority或*greatestPriority。
+如果当前上下文的设备不支持流优先级，则此函数将在*leastPriority和*greatestPriority中返回0，详
+情参见mcDeviceGetAttribute。
+2.2.3.13 mcError_tmcDeviceGetUuid(mcUuid_t*uuid,mcDevice_tdevice)
+返回设备的UUID。
+参数
+outuuid 返回的UUID
+indevice 要获取标识符字符串的设备
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 17
+
+===== Page 31 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,#mcErrorInavlidValue,#mcErrorInavlidDevice
+返回16个八位字节（16‑octets） ，用于标识结构中UUID指向的设备。如果设备处于MIG模式，则返回
+其唯一标识订阅的MIG计算实例的MIGUUID。
+2.2.3.14 mcError_tmcDeviceReset(void)
+复位当前设备到默认状态。
+返回值
+mcSuccess
+显式销毁和清理当前进程中与当前设备关联的所有资源。调用方有责任确保在后续API调用中不会访问
+或传递资源，这样做会导致未定义的行为。这些资源包括MXMACA类型，例如：
+::mcStream_t, mcEvent_t, mcArray_t, mcMipmappedArray_t, ::mcTextureObject_t, ::mc‑
+SurfaceObject_t, ::textureReference, ::surfaceReference, mcExternalMemory_t, mcExter‑
+nalSemaphore_t和mcGraphicsResource_t。
+对该设备的任何后续API调用都将重新初始化该设备。
+注解:此函数将立即重置设备。调用方负责确保在调用此函数时，进程中的任何其他主机线程都不
+会访问设备。
+另请参阅
+mcDeviceSynchronize
+2.2.3.15 mcError_tmcDeviceSetCacheConfig(enummcFuncCache_tcacheConfig)
+设置当前设备的首选缓存配置。
+参数
+incacheConfig 请求的缓存配置
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 18
+
+===== Page 32 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+在L1缓存和共享内存使用相同硬件资源的设备上，将通过cacheConfig设置当前设备的首选缓存配置。
+这只是一种偏好。如果可能，运行时将使用请求的配置，但如果需要执行函数，可以自由选择不同的配
+置。
+在L1缓存和共享内存大小固定的设备上，此设置不起任何作用。
+2.2.3.16 mcError_tmcDeviceSetLimit(enummcLimit_tlimit,size_tvalue)
+设置当前设备的资源限制。
+参数
+inlimit要设置的限制类型
+invalue限制类型的目标设置值
+返回值
+mcSuccess,mcErrorUnsupportedLimit,mcErrorInvalidValue,mcErrorMemoryAllocation
+将 limit 设置为 value 是应用程序更新设备维护的当前限制的请求。驱动可以自由修改请求的值以满
+足硬件（h/w）要求：固定到最小值或最大值、四舍五入到最接近的元素大小等。应用程序可以使用
+mcDeviceGetLimit() 来确定限制的确切设置。
+设置每个::mcLimit都有自己的特定限制，详情如下：
+•mcLimitStackSize：控制每个GPU线程的堆栈大小，以字节为单位。
+•mcLimitPrintfFifoSize：控制::printf()设备系统调用使用的共享FIFO的大小，以字节为单位。在启动
+任何使用::printf()设备系统调用的内核后，都不得设置mcLimitPrintfFifoSize。在这种情况下，会返
+回mcErrorInvalidValue。
+•::mcLimitMallocHeapSize：控制::malloc()和::free()设备系统调用使用的堆的大小，以字节为单位。
+在启动任何使用::malloc()或::free()设备系统调用的内核后，都不得设置mcLimitMallocHeapSize。
+在这种情况下，会返回mcErrorInvalidValue。
+•mcLimitDevRuntimeSyncDepth：控制线程可以安全调用 mcDeviceSynchronize() 的网格的最大
+嵌套深度在启动使用设备运行时并在两级网格的默认同步深度以上调用 mcDeviceSynchronize()
+的内核之前，必须设置此限制。如果违反限制，对 mcDeviceSynchronize() 的调用将失败，错误码
+为mcErrorSyncDepthExceeded。此限制可以设置为小于默认值或最大发射深度24。设置此限制时，
+请记住，额外级别的同步深度需要运行时预留大量设备内存，这些内存无法再用于用户分配。如果这
+些设备内存预留失败， mcDeviceSetLimit 会返回mcErrorMemoryAllocation，并且可以将限制重
+置为较低的值。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 19
+
+===== Page 33 =====
+MXMACA®运行时API参考
+•mcLimitDevRuntimePendingLaunchCount：控制可以从当前设备进行的未完成设备运行时启动的
+最大数量。从启动那一刻到已知网格已完成，网格都是未完成的。启动后调用 mcGetLastError() ，
+违反此限制的设备运行时启动失败并返回 mcErrorLaunchPendingCountExceeded。如果使用设备
+运行时的模块需要比默认值（2048次启动）更多的挂起启动，则可以增加此限制。请记住，要想维持
+额外的挂起启动，需要运行时预留大量的设备内存，这些内存无法再用于分配。如果这些预留失败时，
+mcDeviceSetLimit 会返回mcErrorMemoryAllocation，并且可以将限制重置为较低的值。
+•mcLimitMaxL2FetchGranularity：控制L2缓存获取粒度。值的范围从0B到128B。这纯粹是一个性
+能提示，可以根据平台忽略或固定。
+•mcLimitPersistingL2CacheSize：控制可用于持久性L2缓存的大小，以字节为单位。这纯粹是一个
+性能提示，可以根据平台忽略或固定。
+注解:目前，仅mcLimitMallocHeapSize可用。
+2.2.3.17 mcError_tmcDeviceSetMemPool(mcDevice_tdev,mcMemPool_tpool)
+设置设备的当前内存池。
+返回值
+mcSuccess,mcErrorInvalidValue
+内存池必须是指定设备的本地内存池。 mcMemAllocAsync 从提供的流设备的当前内存池中分配。默
+认情况下，设备的当前内存池是其默认内存池。
+注解:使用mcMemAllocFromPoolAsync 从不同于流运行的设备指定异步分配。
+2.2.3.18 mcError_tmcDeviceSetSharedMemConfig(enummcSharedMemConfigconfig)
+设置当前设备的共享内存配置。
+参数
+inconfig 要设置的共享内存配置
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 20
+
+===== Page 34 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+在具有可配置共享内存存储体的设备上，此函数将设置用于所有后续核函数启动的共享内存存储体大小。
+支持的存储体配置为：
+•mcSharedMemBankSizeDefault：将存储体宽度设置为默认的初始设置（当前为4个字节）
+•mcSharedMemBankSizeFourByte：将共享内存存储体宽度设置为本机4个字节
+•mcSharedMemBankSizeEightByte：将共享内存存储体宽度设置为本机8个字节。此函数在具有固
+定共享内存存储体大小的设备上不执行任何操作。
+注解:当前设备唯一支持的共享内存配置是mcSharedMemBankSizeFourByte。
+2.2.3.19 mcError_tmcDeviceSynchronize(void)
+等待当前设备上的所有活跃流完成。
+返回值
+mcSuccess,mcErrorMemoryAllocation
+阻塞，直到设备完成所有先前请求的任务。如果先前的某个任务失败， mcDeviceSynchronize() 会返
+回错误。如果为该设备设置了mcDeviceScheduleBlockingSync标志，则主机线程直到设备完成其工作
+都将阻塞。
+另请参阅
+mcSetDevice,mcDeviceReset
+2.2.3.20 mcError_tmcDeviceTotalMem(size_t*totmem,mcDevice_tdeivce)
+返回设备上的内存总量。
+参数
+outtotmem 返回的设备上可用的内存大小，以字节为单位
+indevice 设备句柄
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 21
+
+===== Page 35 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,#mcErrorInavlidDevice,mcErrorInvalidValue
+2.2.3.21 mcError_tmcGetDevice(int*deviceId)
+返回当前正在使用的设备ID。
+参数
+outdeviceId 当前正在使用的设备ID
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidValue
+使用线程局部存储（thread‑local‑storage）为每个线程维护一个默认设备。此设备隐式用于此线程调用
+的MXMACA运行时API。mcGetDevice在*device中返回调用主机线程的默认设备。
+另请参阅
+mcSetDevice ,mcGetDevicesizeBytes
+2.2.3.22 mcError_tmcGetDeviceCount(int*count)
+返回具有计算能力的设备的数量。
+参数
+outcount 返回的具有计算能力的设备的数量
+返回值
+mcSuccess
+在*count中返回能够运行计算命令的设备的数量。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 22
+
+===== Page 36 =====
+MXMACA®运行时API参考
+2.2.3.23 mcError_tmcGetDeviceFlags(unsignedint*flags)
+获取为当前设备设置的标志。
+参数
+outflags用于存储设备标志的指针
+返回值
+mcSuccess,mcErrorInvalidValue
+2.2.3.24 mcError_tmcGetDeviceProperties(mcDeviceProp_t*prop,intdeviceId)
+返回计算设备的设备属性。
+参数
+outprop 设备的属性
+indeviceId 要查询信息的设备ID
+返回值
+mcSuccess,mcErrorInvalidDevice
+在*prop中返回设备dev的属性。使用deviceId指定的设备属性信息填充*prop。
+2.2.3.25 mcError_tmcSetDevice(intdeviceId)
+将默认设备设置为用于此线程的后续MCAPI调用。
+参数
+indeviceId 范围0… mcGetDeviceCount() 内的有效设备
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 23
+
+===== Page 37 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorDeviceAlreadyInUse
+将device设置为调用主机线程的默认设备。有效设备ID为：0…(mcGetDeviceCount()‑1)。
+众多MCAPI隐式使用 默认设备 ：
+•后续从此主机线程（使用mcMalloc）分配的任何设备内存都将在device上进行分配。
+•从此主机线程创建的任何流或事件都将与device关联。
+•从该主机线程启动的任何内核都将在device上执行，除非指定了特定的流，在这种情况下，将使用与
+该流关联的设备。
+此函数可以从任何主机线程调用。多个主机线程可以使用同一设备。此函数不与旧设备或新设备同
+步，并且运行时消耗非常小。在进行使用默认设备的 MXMACA 运行时调用之前，应用程序可以使用
+mcSetDevice快速切换默认设备。
+默认设备存储在每个线程的线程局部存储中。线程池实现可以继承上一个线程的默认设备。好的做法是
+始终在MC编码序列开始时调用mcSetDevice，以建立已知的标准设备
+另请参阅
+mcGetDevice,mcGetDeviceCount
+2.2.3.26 mcError_tmcSetDeviceFlags(unsignedintflag)
+当前设备行为根据传递的标志进行变更。
+参数
+inflags设置当前设备行为的标志
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorSetOnActiveProcess
+调度标志（scheduleflag）会影响MXMACA等待设备上运行的命令完成的方式。
+•mcDeviceScheduleSpin：MXMACA运行时将在提交工作的线程中主动自旋（spin） ，直到命令完成。
+提供了最低的延迟，但会消耗CPU核心，并可能增加功率。
+•mcDeviceScheduleYield：MXMACA运行时将CPU让给系统，以便其他任务可以使用CPU。这可能
+会增加检测完成的延迟，但会消耗更少的功率，并且对系统中的其他任务更友好。
+•mcDeviceScheduleBlockingSync：在MXMACA平台上，这是mcDeviceScheduleYield的同义词。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 24
+
+===== Page 38 =====
+MXMACA®运行时API参考
+•mcDeviceScheduleAuto：使用启发式方法在Spin和Yield模式之间进行选择。如果MXMACA上下
+文的数量大于系统中的逻辑处理器数量，请使用Spin进行调度。否则使用Yield进行调度。
+•mcDeviceMapHost：允许映射主机内存。在MXMACA上，这始终是允许的，并且会忽略该标志。
+•mcDeviceLmemResizeToMax：MXMACA会默默忽略该标志。
+2.2.3.27 mcError_tmcSetValidDevices(int*deviceArray,intlen)
+从指定的设备列表中选择一个有效设备作为当前设备。
+参数
+indeviceArray 尝试的设备列表
+inlen 指定列表中的设备数量
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDevice
+使用deviceArray按优先级顺序为MXMACA执行设置设备列表。 参数len指定列表中的元素数。 MXMACA
+将按顺序尝试列表中的设备，直到找到有效的设备。
+如果未调用此函数，或者如果调用该函数的len为0，则MXMACA将返回到其默认行为，即从包含系统
+中所有可用MXMACA设备的默认列表中按顺序尝试设备。
+如果列表中指定的设备ID不存在，此函数会返回mcErrorInvalidDevice。
+如果len不为0且deviceArray为空 （NULL） ， 或者len超过系统中的设备数， 则返回mcErrorInvalidValue。
+2.3流管理
+2.3.1模块描述
+本章节介绍MXMACA运行时API的流管理函数。MXMACA中暂不支持以下流API：
+•mcStreamAttachMemAsync
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 25
+
+===== Page 39 =====
+MXMACA®运行时API参考
+2.3.2函数
+•mcError_t mcStreamCreate (mcStream_t*stream)
+创建异步流。
+•mcError_t mcStreamCreateWithFlags (mcStream_t*pStream,unsignedintflags)
+创建异步流。
+•mcError_t mcStreamCreateWithPriority (mcStream_t*stream,unsignedintflags,intpriority)
+创建具有指定优先级的异步流。
+•mcError_t mcStreamDestroy (mcStream_tstream)
+销毁和清理异步流。
+•mcError_t mcStreamGetFlags (mcStream_thStream,unsignedint*flags)
+查询流的标志。
+•mcError_t mcStreamGetPriority (mcStream_thStream,int*priority)
+查询流的优先级。
+•mcError_t mcStreamGetCtx (mcStream_thStream,mcCtx_t*ctx)
+查询与流相关联的上下文。
+•mcError_t mcStreamSetAttribute (mcStream_thStream,mcStreamAttrIDattr,const mcStrea‑
+mAttrValue *value)
+设置流属性。
+•mcError_t mcStreamGetAttribute (mcStream_t hStream, mcStreamAttrID attr, mcStreamAt‑
+trValue *value_out)
+查询流属性。
+•mcError_t mcStreamCopyAttributes (mcStream_tdst,mcStream_tsrc)
+将属性从源流复制到目标流。
+•mcError_t mcStreamQuery (mcStream_tstream)
+查询异步流的完成状态。
+•mcError_t mcStreamSynchronize (mcStream_tstream)
+等待流任务完成。
+•mcError_t mcStreamWaitEvent (mcStream_t stream, mcEvent_t event, unsigned int flags
+__dparm(0))
+使计算流等待事件。
+•mcError_t mcStreamAddCallback (mcStream_t stream, mcStreamCallback_t callback, void
+*userData,unsignedintflags)
+向计算流添加回调。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 26
+
+===== Page 40 =====
+MXMACA®运行时API参考
+•mcError_t mcStreamAttachMemAsync (mcStream_t stream, void *devPtr, size_t length
+__dparm(0),unsignedintflags__dparm(mcMemAttachSingle))
+将内存异步附加到流。
+•mcError_t mcStreamBeginCapture (mcStream_tstream,mcStreamCaptureModemode)
+开始对流进行图形捕获。
+•mcError_t mcStreamEndCapture (mcStream_tstream,mcGraph_t*pGraph)
+结束对流的捕获，返回捕获的图形。
+•mcError_t mcStreamIsCapturing (mcStream_t stream, mcStreamCaptureStatus *pCap‑
+tureStatus)
+返回流的捕获状态。
+•mcError_t mcStreamGetCaptureInfo (mcStream_t stream, mcStreamCaptureStatus *cap‑
+tureStatus_out, unsigned long long *id_out __dparm(0), mcGraph_t *graph_out __dparm(0),
+const mcGraphNode_t **dependencies_out __dparm(0), size_t *numDependencies_out
+__dparm(0))
+查询流的捕获状态。
+•mcError_t mcStreamUpdateCaptureDependencies (mcStream_t stream, mcGraphNode_t
+*dependencies,size_tnumDependencies,unsignedintflags__dparm(0))
+更新正在进行捕获的流中的依赖集合。
+•mcError_t mcThreadExchangeStreamCaptureMode (mcStreamCaptureMode*mode)
+交换线程的流捕获交互模式。
+2.3.3函数介绍
+2.3.3.1 mcError_t mcStreamAddCallback (mcStream_t stream, mcStreamCallback_t call‑
+back,void*userData,unsignedintflags)
+向计算流添加回调。
+参数
+instream 要添加回调的流
+incallback 先前的流操作完成后要调用的函数
+inuserData 要传递给回调函数的用户指定数据
+inflags 预留供将来使用，必须为0
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 27
+
+===== Page 41 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle,mcErrorNotSupported
+添加一个回调，以便在流中所有当前排队的项目完成后在主机上调用。 对于每个mcStreamAddCallback
+调用，回调将只执行一次。回调将阻塞流中后续的工作，直到完成为止。
+回调可能会传递mcSuccess或错误码。如果发生发生设备错误，所有后续执行的回调都将收到相应的
+mcError_t。
+回调不得进行任何MCAPI调用。尝试使用MCAPI可能会导致mcErrorNotPermitted。回调不得执行任
+何同步，同步可能依赖于未完成的设备工作或其他未被强制提前运行的回调。没有强制顺序的回调（在
+独立流中）以未定义的顺序执行，可能是序列化的。
+对于统一内存而言，回调执行做出多项保证：
+•回调流在回调期间是空闲的。因此，例如，回调可能一直使用附加到回调流的内存。
+•开始执行回调与同步回调前记录在同一流中的事件具有相同的效果。因此，此函数同步在回调之前已
+经“加入”的流。
+•在执行了所有先前的回调之前，将设备工作添加到任意流不会使流处于活跃状态。因此，例如，如果
+它已经与事件一起正确排序，即使工作已经添加到另一个流中，回调可能会使用全局附加内存。
+•除上述情况外，完成回调不会导致流变为活跃状态。如果回调之后没有设备工作，则回调流将保持空
+闲，并且在没有设备工作的连续回调中保持空闲。因此，例如，流同步可以通过在流结束时从回调发
+出信号来完成。
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamQuery, mcStreamSynchronize,
+mcStreamWaitEvent, mcStreamDestroy, mcMallocManaged, mcStreamAttachMemAsync,
+mcLaunchHostFunc,mcDrvStreamAddCallback
+2.3.3.2 mcError_t mcStreamAttachMemAsync (mcStream_t stream, void * devPtr, size_t
+length__dparm0,unsignedintflags__dparmmcMemAttachSingle)
+将内存异步附加到流。
+参数
+instream 要在其中排队附加操作的流
+indevPtr 指向内存的指针，必须指向托管内存或系统分配的内存中的有效主机可访问区
+域
+inlength 内存长度，默认为零
+inflags 必须是mcMemAttachGlobal、mcMemAttachHost或mcMemAttachSingle，
+默认为mcMemAttachSingle
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 28
+
+===== Page 42 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+对流中的操作进行排队，以指定从devPtr开始的内存长度字节的流关联。此函数是流排序操作，这意味
+着它依赖于流中的前一项工作，并且只有在该工作完成时才会生效。任何以前的关联都会被自动替换。
+devPtr必须指向以下类型的内存之一：
+•使用managed 关键字声明或使用mcMallocManaged分配的托管内存。
+•系统分配的分页内存中的有效主机可访问区域。只有当与流关联的设备报告设备属性 mcDevAttr‑
+PageableMemoryAccess的非零值时，才能指定此类型的内存。
+对于托管分配，长度必须为零或整个分配的大小。两者都表示整个分配的流关联正在改变。目前，无法
+更改部分托管分配的流关联。
+对于分页分配，长度必须不为零。
+流关联是使用标志指定的，这些标志必须是 mcMemAttachGlobal、mcMemAttachHost 或 cMemAt‑
+tachSingle。标志的默认值为mcMemAttachSingle。
+•如果指定了mcMemAttachGlobal标志，则任何设备上的任何流都可以访问内存。
+•如果指定了 mcMemAttachHost 标志，则程序保证不会从设备属性 mcDevAttrConcurrentMan‑
+agedAccess为零值的设备上的任何流访问设备上的内存。
+•如果指定了 mcMemAttachSingle 标志，并且流与设备属性 mcDevAttrConcurrentManagedAccess
+的值为零的设备相关联，则程序保证只从流访问设备上的内存。
+单独附加到空流（NULLstream）是非法的，因为空流是虚拟全局流，而不是特定流。在这种情况下，会
+返回错误。
+当内存与单个流关联时，统一内存系统将允许CPU访问该内存区域，只要流中的所有操作都已完成，而
+不管其他流是否处于活跃状态。实际上，这将活跃GPU对托管内存区域的独占所有权限制为每个流的活
+动，而不是整个GPU的活动。
+从与设备无关的流访问设备上的内存将产生未定义的结果。统一内存系统不执行任何错误检查，以确保
+启动到其他流中的内核不会访问此区域。
+程序有责任通过事件、同步或其他方式对mcStreamAttachMemAsync进行排序调用，以确保始终合法
+访问内存。对于遵循流关联更改的所有内核，数据可见性和一致性将适当更改。
+如果流在数据与其关联时被销毁，则会删除关联，并且关联将恢复为mcMallocManaged中指定分配的
+默认可见性。对于 managed 变量，默认关联始终为mcMemAttachGlobal。请注意，销毁流是异步操
+作，因此，在流中的所有工作完成之前，不会更改为默认关联。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 29
+
+===== Page 43 =====
+MXMACA®运行时API参考
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamWaitEvent, mcStreamSynchro‑
+nize, mcStreamAddCallback, mcStreamDestroy, mcMallocManaged, mcDrvStreamAttach‑
+MemAsync
+2.3.3.3 mcError_t mcStreamBeginCapture (mcStream_t stream, mcStreamCaptureMode
+mode)
+开始对流进行图形捕获。
+开始对流进行图形捕获。当流处于捕获模式时，推送到流中的所有操作都不会执行，而是会被捕获到一
+个图形中，该图形将通过 mcStreamEndCapture 返回。如果流是::mcStreamLegacy，则可能不会启
+动捕获。必须在启动捕获的同一流上结束它，并且只有当该流尚未处于捕获模式时才可以发起捕获。可
+以通过mcStreamIsCapturing 查询捕获模式。可以通过 mcStreamGetCaptureInfo 查询表示捕获
+序列的唯一id。
+如果 mode 不是 mcStreamCaptureModeRelaxed，则必须从同一线程对此流调用 mcStreamEnd‑
+Capture 。
+参数
+instream 要在其中启动捕获的流
+inmode 控制此捕获序列与其他可能不安全的 API 调用的交互。更多详细信息，参见
+mcThreadExchangeStreamCaptureMode 。
+返回值
+mcSuccess,mcErrorInvalidValue
+另请参阅
+mcStreamCreate, mcStreamIsCapturing, mcStreamEndCapture, mcThreadEx‑
+changeStreamCaptureMode
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 30
+
+===== Page 44 =====
+MXMACA®运行时API参考
+2.3.3.4 mcError_tmcStreamCopyAttributes(mcStream_tdst,mcStream_tsrc)
+将属性从源流复制到目标流。
+参数
+indst目标流
+insrc源流。相关属性，参见mcStreamAttrID
+返回值
+mcSuccess,mcErrorNotSupported
+将属性从源流src复制到目标流dst。两个流必须具有相同的上下文。
+另请参阅
+mcAccessPolicyWindow
+2.3.3.5 mcError_tmcStreamCreate(mcStream_t*stream)
+创建异步流。
+参数
+in,out stream 指向mcStream_t的有效指针
+返回值
+mcSuccess,mcErrorInvalidValue
+创建新的异步流。stream返回一个不透明（opaque）句柄，可使用该句柄在后续的mcStream*命令中
+引用新创建的流。流是在堆上分配流的，即使句柄超出范围，也会保持分配状态。要释放流使用的内存，
+应用程序必须调用mcStreamDestroy。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 31
+
+===== Page 45 =====
+MXMACA®运行时API参考
+另请参阅
+mcStreamCreateWithFlags, mcStreamCreateWithPriority, mcStreamSynchronize, mc‑
+StreamWaitEvent,mcStreamDestroy
+2.3.3.6 mcError_tmcStreamCreateWithFlags(mcStream_t*pStream,unsignedintflags)
+创建异步流。
+参数
+in,out pStream 指向新流标识符的指针
+in flags 流创建的参数
+返回值
+mcSuccess,mcErrorInvalidValue
+创建新的异步流。flags参数确定流的行为。支持的flags值有：
+•mcStreamDefault：默认流创建标志。
+•mcStreamNonBlocking：指定在创建的流中运行的工作可以与流0（空流）中的工作同时运行，并且
+创建的流不应与流0执行隐式同步。
+另请参阅
+mcStreamCreate,mcStreamCreateWithPriority,mcStreamGetFlags,mcStreamQuery,mc‑
+StreamSynchronize, mcStreamWaitEvent, mcStreamAddCallback, mcStreamDestroy, mc‑
+DrvStreamCreate
+2.3.3.7 mcError_tmcStreamCreateWithPriority(mcStream_t*stream,unsignedintflags,
+intpriority)
+创建具有指定优先级的异步流。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 32
+
+===== Page 46 =====
+MXMACA®运行时API参考
+参数
+in,out stream 指向新流标识符的流指针
+in flags 流创建的标志有关可以传递的有效标志的列表，参见 mcStreamCreate‑
+WithFlags
+in priority 流的优先级。数字越低表示优先级越高。有关可以传递的有意义的流优先级
+的详细信息，参见mcDeviceGetStreamPriorityRange。
+返回值
+mcSuccess,mcErrorInvalidValue
+创建具有指定优先级的流，并在pStream中返回句柄。此API更改流中工作的调度程序优先级。较高优
+先级流中的工作可能会抢占已在低优先级流中执行的工作。
+流优先级遵循约定：数字越低，优先级越高。0表示默认优先级。可以使用mcDeviceGetStreamPriori‑
+tyRange查询有意义范围的数字优先级。如果指定的优先级超出mcDeviceGetStreamPriorityRange返
+回的数字范围，它将自动被固定为该范围内的最低或最高数字。
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcDeviceGetStreamPriorityRange, mc‑
+StreamGetPriority, mcStreamQuery, mcStreamWaitEvent, mcStreamAddCallback, mc‑
+StreamSynchronize,mcStreamDestroy,mcDrvStreamCreateWithPriority
+2.3.3.8 mcError_tmcStreamDestroy(mcStream_tstream)
+销毁和清理异步流。
+参数
+instream 流标识符
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 33
+
+===== Page 47 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+销毁和清理流指定的异步流。
+如果调用 mcStreamDestroy() 时设备仍在流流中工作，则该函数将立即返回，并且一旦设备完成流中
+的所有工作，与流关联的资源将自动释放。
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamQuery, mcStreamWaitEvent, mc‑
+StreamSynchronize,mcStreamAddCallback,mcDrvStreamDestroy
+2.3.3.9 mcError_tmcStreamEndCapture(mcStream_tstream,mcGraph_t*pGraph)
+结束对流的捕获，返回捕获的图形。
+结束对流的捕获，通过pGraph返回捕获的图形。必须通过调用 mcStreamBeginCapture 在流中启动
+捕获。如果由于违反流捕获规则而导致捕获无效，则会返回NULL图形。
+如果mcStreamBeginCapture 的mode参数不是::mcStreamCaptureModeRelaxed，则此调用必须
+与::mcstreamBeginCapture来自相同的线程。
+参数
+instream 要结束捕获的流句柄
+outpGraph 捕获的图形
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorStreamCaptureWrongThread
+另请参阅
+mcStreamCreate,mcStreamBeginCapture,mcStreamIsCapturing
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 34
+
+===== Page 48 =====
+MXMACA®运行时API参考
+2.3.3.10 mcError_t mcStreamGetAttribute (mcStream_t hStream, mcStreamAttrID attr,
+mcStreamAttrValue*value_out)
+查询流属性。
+参数
+in hStream 要查询的流句柄
+in attr 要查询的流属性参数名称
+in,out value_out 要查询的流属性参数值
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+从hStream中查询属性attr，并将其存储在value_out的相应成员中。
+另请参阅
+mcAccessPolicyWindow
+2.3.3.11 mcError_tmcStreamGetCaptureInfo(mcStream_tstream,mcStreamCaptureSta‑
+tus * captureStatus_out, unsigned long long *id_out __dparm0, mcGraph_t
+*graph_out __dparm0, const mcGraphNode_t **dependencies_out __dparm0,
+size_t*numDependencies_out__dparm0)
+查询流的捕获状态。
+查询与流捕获相关的流状态。
+如果在对未使用mcStreamNonBlocking创建的流进行捕获时在::mcStreamAllThread（空流）上调用
+此函数，则返回mcErrorStreamCaptureImplicit。
+只有当以下两项均为真时，才会返回有效数据（捕获状态除外） ：
+•调用返回mcSuccess
+•返回的捕获状态为mcStreamCaptureStatusActive
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 35
+
+===== Page 49 =====
+MXMACA®运行时API参考
+参数
+outstream 要查询的流
+outcaptureStatus_out 返回流的捕获状态所需的位置
+outid_out 返回捕获序列ID的可选位置，该ID在进程的整个生命周期内是
+唯一的
+outgraph_out 将要捕获的图形返回到的可选位置在捕获序列进行期间，允许在
+图形上执行除销毁和节点删除之外的所有操作。此API不转移图
+形的所有权，在 mcStreamEndCapture 处转移或销毁该图形。
+请注意，对于某些错误，图形句柄可能会在捕获结束前失效。 由于
+图形上的直接操作而无法从 mcStreamEndCapture 的原始流
+访问或变得无法访问的节点不会触发 mcErrorStreamCapture‑
+Unjoined。
+outdependencies_out 存储指向节点数组的指针的可选位置流中要捕获的下一个节点将
+取决于这组节点，缺少修改这组节点的操作，如事件等待。数组
+指针在对流进行操作的下一个 API 调用或捕获结束之前都有效。
+节点句柄可能会被复制出去，并且在它们或图形被销毁之前一直
+有效。驱动拥有的数组也可以直接传递给在图形（而不是流）上
+操作的API，而无需复制。
+outnumDependencies_out 存储dependencies_out中返回的数组大小的可选位置
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorStreamCaptureImplicit
+另请参阅
+mcStreamGetCaptureInfo, mcStreamBeginCapture, mcStreamIsCapturing, mcStreamUp‑
+dateCaptureDependencies
+2.3.3.12 mcError_tmcStreamGetCtx(mcStream_thStream,mcCtx_t*ctx)
+查询与流相关联的上下文。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 36
+
+===== Page 50 =====
+MXMACA®运行时API参考
+参数
+inhStream 要查询流的句柄
+outctx 返回的与流关联的上下文
+返回值
+mcSuccess,mcErrorInvalidHandle
+返回流关联的上下文。
+另请参阅
+mcStreamCreateWithPriority, mcDeviceGetStreamPriorityRange, mcStreamGetFlags,
+mcDrvStreamGetPriority
+2.3.3.13 mcError_tmcStreamGetFlags(mcStream_thStream,unsignedint*flags)
+查询流的标志。
+参数
+in hStream 要查询流的句柄
+in,out flags 指向无符号整数的指针，在该整数中返回流的标志
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+查询流的标志。标志在flag中返回。有效标志的列表，参见mcStreamCreateWithFlags。
+另请参阅
+mcStreamCreateWithPriority, mcStreamCreateWithFlags, mcStreamGetPriority, mc‑
+DrvStreamGetFlags
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 37
+
+===== Page 51 =====
+MXMACA®运行时API参考
+2.3.3.14 mcError_tmcStreamGetPriority(mcStream_thStream,int*priority)
+查询流的优先级。
+参数
+in hStream 要查询流的句柄
+in,out priority 指向带符号整数的指针，在该整数中返回流的优先级
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+查询流的优先级。优先级在 priority 中返回。请注意，如果创建的流的优先级超出了 mcDeviceGet‑
+StreamPriorityRange返回的有意义的数字范围，则此函数返回固定的优先级。有关优先级固定的详细
+信息，参见mcStreamCreateWithPriority。
+另请参阅
+mcStreamCreateWithPriority, mcDeviceGetStreamPriorityRange, mcStreamGetFlags,
+mcDrvStreamGetPriority
+2.3.3.15 mcError_tmcStreamIsCapturing(mcStream_tstream,mcStreamCaptureStatus*
+pCaptureStatus)
+返回流的捕获状态。
+通过pCaptureStatus返回流的捕获状态。成功调用后，*pCaptureStatus将包含以下内容之一：
+•mcStreamCaptureStatusNone：流未进行捕获。
+•mcStreamCaptureStatusActive：流正在进行捕获。
+•mcStreamCaptureStatusInvalidated：流正在进行捕获，但错误使捕获序列无效。必须在启动捕获序
+列的流上使用 mcStreamEndCapture 终止它，才能继续使用流。
+请注意，如果在对同一设备上的阻塞流进行捕获时在::mcStreamLegacy（空流）上调用此函数，它会返
+回mcErrorStreamCaptureImplicit，并且在调用后未指定*pCaptureStatus。阻塞流的捕获不会失效。
+对阻塞流进行捕获时，legacy流将处于不可用状态，直到阻塞流的捕获终止。不支持对legacy流进行捕
+获，且尝试操作会对正在进行捕获的流产生隐式依赖。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 38
+
+===== Page 52 =====
+MXMACA®运行时API参考
+参数
+instream 要查询的流
+outpCaptureStatus 返回流的捕获状态
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorStreamCaptureImplicit
+另请参阅
+mcStreamCreate,mcStreamBeginCapture,mcStreamEndCapture
+2.3.3.16 mcError_tmcStreamQuery(mcStream_tstream)
+查询异步流的完成状态。
+参数
+instream 流标识符
+返回值
+mcSuccess,mcErrorNotReady
+如果流中的所有操作都已完成，则返回mcSuccess；如果未完成，则返回mcErrorNotReady。对于统
+一内存而言，mcSuccess的返回值相当于调用了 mcStreamSynchronize() 。
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamWaitEvent, mcStreamSynchro‑
+nize,mcStreamAddCallback,mcStreamDestroy,mcDrvStreamQuery
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 39
+
+===== Page 53 =====
+MXMACA®运行时API参考
+2.3.3.17 mcError_t mcStreamSetAttribute (mcStream_t hStream, mcStreamAttrID attr,
+constmcStreamAttrValue*value)
+设置流属性。
+参数
+in hStream 要为其设置属性的流的句柄
+in attr 要为流设置的属性
+in,out value 要为流设置的属性值
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+根据值的相应属性设置hStream上的属性attr。更新后的属性将应用于提交到流的后续工作。它不会影
+响以前提交的工作。
+另请参阅
+mcAccessPolicyWindow
+2.3.3.18 mcError_tmcStreamSynchronize(mcStream_tstream)
+等待流任务完成。
+参数
+inStream 标识符
+返回值
+mcSuccess,mcErrorInvalidResourceHandle
+阻塞，直到流完成所有操作。如果为该设备设置了mcDeviceScheduleBlockingSync标志，则主机线程
+直到流完成其所有任务都将阻塞。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 40
+
+===== Page 54 =====
+MXMACA®运行时API参考
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamQuery, mcStreamWaitEvent, mc‑
+StreamAddCallback,mcStreamDestroy,mcDrvStreamSynchronize
+2.3.3.19 mcError_t mcStreamUpdateCaptureDependencies (mcStream_t stream, mc‑
+GraphNode_t * dependencies, size_t numDependencies, unsigned int flags
+__dparm0)
+更新正在进行捕获的流中的依赖集合。
+修改正在进行捕获的流的依赖集合。依赖集合是流中下一个捕获的节点将依赖的节点集合。
+有效的标志是mcStreamAddCaptureDependencies和mcStreamSetCaptureDependencies。这些控
+制是将传递给API的集合添加到现有集合或替换现有集合。标志值0默认为mcStreamAddCaptureDe‑
+pendencies。
+如果无法从 mcStreamEndCapture 的流访问通过此 API 从依赖集合中删除的节点，则不会导致
+mcErrorStreamCaptureUnjoined。
+参数
+instream 要进行捕获的流
+independencies 指向要添加/替换的节点数组的指针
+innumDependencies 依赖中数组的大小
+inflags 指定依赖集合的修改方法（添加/替换）
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorIllegalState
+2.3.3.20 mcError_tmcStreamWaitEvent(mcStream_tstream,mcEvent_tevent,unsigned
+intflags__dparm0)
+使计算流等待事件。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 41
+
+===== Page 55 =====
+MXMACA®运行时API参考
+参数
+instream 要进行等待的流
+inevent 要等待的事件
+inflags 操作的参数
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle
+使提交到流的所有未来工作等待事件中捕获的所有工作。有关事件捕获的内容的详细信息，参见
+mcEventRecord() 。如果适用，将在设备上高效地执行同步。事件可能来自与流不同的设备。flags的
+有效值为：
+•mcEventWaitDefault：默认事件创建标志。
+•mcEventWaitExternal：在执行流捕获时，事件在图中被捕获为外部事件节点。
+另请参阅
+mcStreamCreate, mcStreamCreateWithFlags, mcStreamQuery, mcStreamSynchronize,
+mcStreamAddCallback,mcStreamDestroy,mcDrvStreamWaitEvent
+2.3.3.21 mcError_t mcThreadExchangeStreamCaptureMode (mcStreamCaptureMode *
+mode)
+交换线程的流捕获交互模式。
+将调用线程的流捕获交互模式设置为*mode中包含的值，并用线程的上一个模式覆盖*mode。为了促
+进跨函数或模块边界的确定性行为，鼓励调用方以推送方式使用此API：
+mcStreamCaptureMode mode =desiredMode;
+mcThreadExchangeStreamCaptureMode( &mode);
+...
+mcThreadExchangeStreamCaptureMode( &mode); // restore previous mode
+在流捕获期间 （参见 mcStreamBeginCapture ） ， 某些操作， 例如对 mcMalloc 的调用， 可能不安全。 对于
+mcMalloc ， 操作不会异步排队到流， 也不会被流捕获观察到。 因此， 如果通过 mcStreamBeginCapture
+捕获的操作序列取决于每当启动图形时重演的分配，则捕获的图形将无效。
+因此，流捕获对可以在 mcStreamBeginCapture ‑mcStreamEndCapture 序列内或同时进行的API
+调用进行了限制。此行为可以通过此API和 mcStreamBeginCapture 的标志进行控制。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 42
+
+===== Page 56 =====
+MXMACA®运行时API参考
+线程的模式有：
+•mcStreamCaptureModeGlobal：这是默认模式。如果本地线程具有未在 cuStreamBeginCapture
+使用 mcStreamCaptureModeRelaxed 启动的持续捕获序列，或者如果任何其他线程具有使用
+mcStreamCaptureModeGlobal启动的并发捕获序列，则禁止此线程进行可能不安全的API调用。
+•mcStreamCaptureModeThreadLocal：如果本地线程具有未使用 mcStreamCaptureModeRelaxed
+启动的持续捕获序列，则禁止其进行可能不安全的API调用。忽略其他线程中的并发捕获序列。
+•mcStreamCaptureModeRelaxed：不禁止本地线程进行可能不安全的API调用。请注意，仍然禁止线
+程进行必然与流捕获冲突的API调用， 例如， 尝试对捕获序列中最后记录的事件执行 mcEventQuery 。
+参数
+mode 指向要与当前模式交换的模式值的指针
+返回值
+mcSuccess,mcErrorInvalidValue
+2.4执行控制
+2.4.1模块描述
+本章节介绍MXMACA运行时API的执行控制函数。
+2.4.2函数
+•mcError_t mcLaunchKernel (constvoid*function_address,dim3numBlocks,dim3dimBlocks,
+void**args,size_tsharedMemBytes__dparm(0),mcStream_tstream__dparm(0))
+启动设备函数。
+•mcError_t mcModuleLaunchKernel (mcFunction_tf,unsignedintgridDimX,unsignedintgrid‑
+DimY, unsigned int gridDimZ, unsigned int blockDimX, unsigned int blockDimY, unsigned int
+blockDimZ,unsignedintsharedMemBytes,mcStream_tstream,void**kernelParams,void**ex‑
+tra)
+使用启动参数和流上的共享内存启动内核f，参数传递给kernelparams或extra。
+•mcError_t mcLaunchHostFunc (mcStream_tstream,mcHostFn_tfn,void*userData)
+将主机函数调用加入流中的队列。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 43
+
+===== Page 57 =====
+MXMACA®运行时API参考
+•mcError_t mcLaunchCooperativeKernel (const void *f, dim3 gridDim, dim3 blockDim, void
+**kernelParams,unsignedintsharedMemBytes,mcStream_tstream)
+使用启动参数和流上的共享内存启动内核f，参数传递给kernelparams或extra，线程块可以在执行
+时进行协作和同步。
+•mcError_t mcLaunchCooperativeKernelMultiDevice (mcLaunchParams *launchParam‑
+sList,intnumDevices,unsignedintflags)
+在多个设备上启动内核，线程块可以在执行时进行协作和同步。
+•mcError_t mcExtLaunchMultiKernelMultiDevice (mcLaunchParams *launchParamsList, int
+numDevices,unsignedintflags)
+在多个设备上启动内核，并确保在从其他线程对指定流上的其他工作进行排队之前，所有指定的内核
+都在各自的流上调度。
+•mcError_t mcFuncGetAttributes (structmcFuncAttributes *attr,constvoid*func)
+找出给定函数的属性。
+•mcError_t mcFuncSetAttribute (constvoid*func,mcFuncAttributeattr,intvalue)
+设置特定函数的属性。
+2.4.3函数介绍
+2.4.3.1 mcError_tmcLaunchKernel(constvoid*function_address,dim3numBlocks,dim3
+dimBlocks, void ** args, size_t sharedMemBytes __dparm0, mcStream_t stream
+__dparm0)
+启动设备功能。
+参数
+infunction_address 内核存根函数指针
+innumBlocks 块的数量
+indimBlocks 块尺寸
+inargs 内核参数
+insharedMemBytes 要分配给此内核的动态共享内存容量。MACA‑Clang编译器支持外部
+共享声明
+instream 应该调度内核的流。可以是0，在这种情况下，默认流与关联的同步
+规则一起使用
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 44
+
+===== Page 58 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcInvalidDevice
+2.4.3.2 mcError_t mcModuleLaunchKernel (mcFunction_t f, unsigned int gridDimX, un‑
+signedintgridDimY,unsignedintgridDimZ,unsignedintblockDimX,unsignedint
+blockDimY, unsigned int blockDimZ, unsigned int sharedMemBytes, mcStream_t
+stream,void**kernelParams,void**extra)
+使用启动参数和流上的共享内存启动内核f，参数传递给kernelparams或extra。
+参数
+inf 要启动的内核
+ingridDimX 指定为blockDimX倍数的X网格尺寸
+ingridDimY 指定为blockDimY倍数的Y网格尺寸
+ingridDimZ 指定为blockDimZ倍数的Z网格尺寸
+inblockDimX 工作项中指定的X块尺寸
+inblockDimY 工作项中指定的Y块尺寸
+inblockDimZ 工作项中指定的Z块尺寸
+insharedMem‑
+Bytes要分配给此内核的动态共享内存容量。mc‑Clang编译器支持外部共享声明
+instream 应该调度内核的流。可以是0，在这种情况下，默认流与关联的同步规则一起
+使用
+inkernelParams 用户核函数要传入的参数
+inextra 指向内核参数的指针。直接传递给内核，并且必须在内核所期望的内存布局
+和对齐中
+返回值
+mcSuccess,mcInvalidDevice,mcErrorInitializationError,mcErrorInvalidValue
+注解:MACA 暂不支持 kernellParams 参数。请使用其他参数。有关示例用法，请参见
+mc_porting_driver_api.md。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 45
+
+===== Page 59 =====
+MXMACA®运行时API参考
+2.4.3.3 mcError_t mcLaunchHostFunc (mcStream_t stream, mcHostFn_t fn, void * user‑
+Data)
+将主机函数调用加入流中的队列。
+参数
+instream 应该调度主机函数的流
+infn 先前的流操作完成后要调用的函数
+inuserData 要传递给函数的用户指定数据
+返回值
+mcSuccess,mcErrorInvalidResourceHandle,mcErrorInvalidValue,mcErrorNotSupported
+将主机函数加入队列，以便在流中运行。该函数将在当前排队的工作之后调用，并将阻塞在其之后
+添加的工作。主机函数不得进行任何 MXMACA 运行时 API 调用。尝试使用 MXMACA API 可能会导致
+mcErrorNotPermitted，但这不是必需的。主机函数不得执行任何同步，同步可能依赖于未被强制提前
+运行的未完成的MXMACA工作的同步。没有强制顺序的主机函数（例如在独立流中）以未定义的顺序执
+行，可能是序列化的。
+对于统一内存而言，执行做出多项保证：
+•流在函数执行期间是空闲的。因此，例如，函数可能总是使用附加到它所在队列的流的内存。
+•函数执行的开始与同步在函数之前、记录在同一流中的事件具有相同的效果。因此，此函数同步在函
+数之前已经“加入”的流。
+•在所有前面的主机函数和流回调执行之前，向任何流添加设备工作都不会使流处于活跃状态。因此，
+例如，如果工作已在带有事件的函数调用之后排序，即使工作已添加到另一个流，函数也可能使用全
+局附加内存。
+•除上述情况外，完成函数不会导致流变为活跃状态。如果函数后面没有设备工作，则流将保持空闲，
+并且在没有设备工作的情况下，流将在连续的主机函数或流回调之间保持空闲。因此，例如，流同步
+可以通过在流结束时从主机函数发出信号来完成。
+注解:与mcStreamAddCallback相比，如果mcruntine上下文中出现错误，则不会调用该函数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 46
+
+===== Page 60 =====
+MXMACA®运行时API参考
+2.4.3.4 mcError_tmcLaunchCooperativeKernel(constvoid*f,dim3gridDim,dim3block‑
+Dim,void**kernelParams,unsignedintsharedMemBytes,mcStream_tstream)
+使用启动参数和流上的共享内存启动内核f，参数传递给kernelparams或extra，线程块可以在执行时
+进行协作和同步。
+参数
+inf 要启动的内核
+ingridDim 指定为blockDim倍数的网格尺寸
+inblockDim 工作项（work‑item）中指定的块尺寸
+inkernelParams 内核参数列表
+insharedMem‑
+Bytes要分配给此内核的动态共享内存容量。Clang编译器支持外部共享声明
+instream 应该调度内核的流。可以是0，在这种情况下，默认流与关联的同步规则一起
+使用
+返回值
+mcSuccess, mcInvalidDevice, mcErrorInitializationError, mcErrorInvalidValue, mcErrorCoopera‑
+tiveLaunchTooLarge
+该函数调用块的 gridDim（gridDim.x gridDim.y gridDim.z）网格上的核函数。每个块包含 blockDim
+（blockDim.x blockDim.y blockDim.z）线程。调用此内核的设备的设备属性 mcDevAttrCooperative‑
+Launch必须为非零值。
+启动的块总数不能超过mcOccupancyMaxActiveBlocksPerMultiprocessor（或mcOccupancyMaxAc‑
+tiveBlocksPerMultiprocessorWithFlags）返回的每个多处理器的最大块数乘以设备属性 mcDevAttr‑
+MultiProcessorCount指定的多处理器数。
+内核无法利用动态并行性。
+如果内核有N个参数，那么args应该指向N个指针的数组。从args[0]到args[N‑1]的每个指针都指向
+将从中复制实际参数的内存区域。
+对于模板化函数，按如下方式传递函数符号：
+func_name<template_arg_0,…,template_arg_N>
+sharedMem设置每个线程块可用的动态共享内存容量。
+stream指定与调用关联的流。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 47
+
+===== Page 61 =====
+MXMACA®运行时API参考
+2.4.3.5 mcError_t mcLaunchCooperativeKernelMultiDevice (mcLaunchParams * launch‑
+ParamsList,intnumDevices,unsignedintflags)
+在多个设备上启动内核，线程块可以在执行时进行协作和同步。
+参数
+inmcLaunchParams 启动参数列表，每个设备一个
+innumDevices launchParamsList数组的大小
+inflags 用于控制启动行为的标志
+返回值
+mcSuccess, mcInvalidDevice, mcErrorInitializationError, mcErrorInvalidValue, mcErrorCoopera‑
+tiveLaunchTooLarge
+2.4.3.6 mcError_t mcExtLaunchMultiKernelMultiDevice (mcLaunchParams * launch‑
+ParamsList,intnumDevices,unsignedintflags)
+在多个设备上启动内核，并确保在从其他线程对指定流上的其他工作进行排队之前，所有指定的内核都
+在各自的流上调度。
+参数
+inmcLaunchParams 启动参数列表，每个设备一个
+innumDevices launchParamsList数组的大小
+inflags 用于控制启动行为的标志
+返回值
+mcSuccess,mcInvalidDevice,mcErrorInitializationError,mcErrorInvalidValue
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 48
+
+===== Page 62 =====
+MXMACA®运行时API参考
+2.4.3.7 mcError_tmcFuncGetAttributes(structmcFuncAttributes*attr,constvoid*func)
+找出给定函数的属性。
+参数
+outattr返回的指向函数属性的指针
+infunc设备函数符号
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDeviceFunction
+此函数获取通过func指定的函数的属性。func是一个设备函数符号，必须声明为 全局（global）函数。
+获取的属性放置在attr中。如果指定的函数不存在，则返回mcErrorInvalidDeviceFunction。对于模板
+化函数，按如下方式传递函数符号：func_name<template_arg_0,…,template_arg_N>。
+注解:某些函数属性，可能会因当前使用的设备而异。如属性maxThreadsPerBlock，根据用户设
+定的launch_bounds返回maxThreadsPerBlock的值；若未设定，则默认返回512，以优化当前
+设备性能。但需注意，硬件支持的最大值为1024。
+2.4.3.8 mcError_tmcFuncSetAttribute(constvoid*func,mcFuncAttributeattr,intvalue)
+设置特定函数的属性。
+参数
+infunc要设置属性的函数
+inattr请求的属性
+invalue要设置的值
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 49
+
+===== Page 63 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidDeviceFunction,mcErrorInvalidValue
+此函数设置通过 func 指定的函数的属性。参数 func 必须是指向在设备上执行的函数的指针。func
+指定的参数必须声明为全局函数。将 attr 定义的枚举设置为 value 定义的值。如果指定的函数不
+存在，则返回 mcErrorInvalidDeviceFunction。如果指定的属性无法写入，或者值不正确，则返回
+mcErrorInvalidValue。
+支持的属性有效值为：
+•mcFuncAttributeMaxDynamicSharedMemorySize：请求的动态分配共享内存的最大大小，以字节
+为单位。此值与函数属性 sharedSizeBytes 之和不能超过设备属性 mcDeviceAttributeMaxShared‑
+MemoryPerBlock。可请求的动态共享内存的最大大小可能因GPU架构而异。
+•mcFuncAttributePreferredSharedMemoryCarveout：在L1缓存和共享内存使用相同硬件资源的设
+备上，这将设置共享内存划分首选项，占总共享内存的百分比。这只是一个提示，如果需要执行此函
+数，驱动可以选择不同的比例。
+2.5事件管理
+2.5.1模块描述
+本章节介绍MXMACA运行时API的事件管理函数。
+2.5.2函数
+•mcError_t mcEventCreate (mcEvent_t*event)
+•mcError_t mcEventCreateWithFlags (mcEvent_t*event,unsignedintflags)
+创建具有指定标志的事件。
+•mcError_t mcEventRecord (mcEvent_tevent,mcStream_tstream__dparm(nullptr))
+在指定流中记录事件。
+•mcError_t mcEventRecordWithFlags (mcEvent_tevent,mcStream_tstream__dparm(nullptr),
+unsignedintflags__dparm(0))
+在指定流中记录事件。
+•mcError_t mcEventSynchronize (mcEvent_tevent)
+等待事件完成。
+•mcError_t mcEventElapsedTime (float*ms,mcEvent_tstart,mcEvent_tstop)
+返回两个事件运行的持续时间。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 50
+
+===== Page 64 =====
+MXMACA®运行时API参考
+•mcError_t mcEventElapsedTimeWithFlags (float *ms, mcEvent_t start, mcEvent_t stop, un‑
+signedintflag)
+返回两个事件运行的持续时间。
+•mcError_t mcEventQuery (mcEvent_tevent)
+查询事件状态。
+•mcError_t mcEventDestroy (mcEvent_tevent)
+销毁指定事件。
+2.5.3函数介绍
+2.5.3.1 mcError_tmcEventCreate(mcEvent_t*event)
+创建事件。
+参数
+in,out event返回新创建的事件
+返回值
+mcSuccess, #mcErrorNotInitialized, mcErrorInvalidValue, mcErrorLaunchFailure, #mcErrorOut‑
+OfMemory
+另请参阅
+mcEventCreateWithFlags, mcEventRecord, mcEventQuery, mcEventSynchronize,
+mcEventDestroy,mcEventElapsedTime
+2.5.3.2 mcError_tmcEventCreateWithFlags(mcEvent_t*event,unsignedintflags)
+创建具有指定标志的事件。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 51
+
+===== Page 65 =====
+MXMACA®运行时API参考
+参数
+in,out event 返回新创建的事件
+in flags 用于控制事件行为的标志。有效值为：cEventDefault、mcEventBlock‑
+ingSync、mcEventDisableTiming、mcEventInterprocess
+•mcEventDefault：默认标志。该事件将使用主动同步（activesynchronization）并支持计时。阻塞
+同步提供了尽可能低的延迟，但代价是花费一个CPU对事件进行轮询（poll） 。
+•mcEventBlockingSync：该事件将使用阻塞同步。如果对此事件调用mcEventSynchronize，在事件
+完成之前，线程都将阻塞。这会增加同步的延迟，但会导致其他CPU线程的功耗更低，资源更多。
+•mcEventDisableTiming：禁用定时信息的记录。使用此标志创建的事件不会记录分析数据，且如果
+用于同步，则会提供最佳性能。
+返回值
+mcSuccess, #mcErrorNotInitialized, mcErrorInvalidValue, mcErrorLaunchFailure, #mcErrorOut‑
+OfMemory
+另请参阅
+mcEventCreate,mcEventSynchronize,mcEventDestroy,mcEventElapsedTime
+2.5.3.3 mcError_tmcEventDestroy(mcEvent_tevent)
+销毁指定事件。
+参数
+inevent要销毁的事件
+返回值
+mcSuccess,#mcErrorNotInitialized,mcErrorInvalidValue,mcErrorLaunchFailure
+释放与事件关联的内存。如果在调用 mcEventDestroy() 时事件正在记录，但尚未完成记录，则函数
+将立即返回，并在稍后同步mcDevice时释放completion_future资源。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 52
+
+===== Page 66 =====
+MXMACA®运行时API参考
+另请参阅
+mcEventCreate,mcEventCreateWithFlags,mcEventQuery,mcEventSynchronize,mcEven‑
+tRecord,mcEventElapsedTime
+返回值
+mcSuccess
+2.5.3.4 mcError_tmcEventElapsedTime(float*ms,mcEvent_tstart,mcEvent_tstop)
+返回两个事件运行的持续时间。
+参数
+outms返回启动和停止之间的时间，以ms为单位
+instart启动事件
+instop停止事件
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorNotReady, mcErrorInvalidHandle, #mcErrorNotInitial‑
+ized,mcErrorLaunchFailure
+计算两个事件运行的持续时间。时间以ms为单位计算，分辨率约为1us。
+直到其他所有流上的所有命令完成执行之前，记录在空流中的事件都将阻塞，然后记录时间戳。
+记录在非空流中的事件将在到达指定流的头部时记录其时间戳。因此，记录事件的时间可能明显在主机
+调用mcEventRecord() 之后。
+如果尚未对任一事件调用 mcEventRecord() ，则返回mcErrorInvalidHandle。如果对两个事件都调用
+了mcEventRecord() ，但尚未在一个或两个事件上记录时间戳（即， mcEventQuery() 将在至少一个
+事件上返回mcErrorNotReady） ，则返回mcErrorNotReady。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 53
+
+===== Page 67 =====
+MXMACA®运行时API参考
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventQuery, mcEventDestroy, mcEven‑
+tRecord,mcEventSynchronize
+2.5.3.5 mcError_tmcEventElapsedTimeWithFlags(float*ms,mcEvent_tstart,mcEvent_t
+stop,unsignedintflag)
+返回两个事件运行的持续时间。
+参数
+outms返回启动和停止之间的时间，以ms为单位
+instart启动事件
+instop停止事件
+inflag操作的参数
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorNotReady, mcErrorInvalidHandle, #mcErrorNotInitial‑
+ized,mcErrorLaunchFailure
+计算两个事件运行的持续时间。时间以ms为单位计算，分辨率约为1us。使用标志mcEventElapsed‑
+TimeInterDevice，允许设备间时间流逝。
+直到其他所有流上的所有命令完成执行之前，记录在空流中的事件都将阻塞，然后记录时间戳。
+在该流中的先前所有命令都已执行完毕之后，记录在非空流中的事件将在到达指定流的头部时记录其时
+间戳。因此，记录事件的时间可能明显在主机调用 mcEventRecord() 之后。
+如果尚未对任一事件调用 mcEventRecord() ，则返回mcErrorInvalidHandle。如果对两个事件都调用
+了mcEventRecord() ，但尚未在一个或两个事件上记录时间戳（也就是说， mcEventQuery() 将在至
+少一个事件上返回mcErrorNotReady） ，则返回mcErrorNotReady。
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventQuery, mcEventDestroy, mcEven‑
+tRecord,mcEventSynchronize
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 54
+
+===== Page 68 =====
+MXMACA®运行时API参考
+2.5.3.6 mcError_tmcEventQuery(mcEvent_tevent)
+查询事件状态。
+参数
+inevent要查询的事件
+返回值
+mcSuccess, mcErrorNotReady, mcErrorInvalidHandle, mcErrorInvalidValue, #mcErrorNotInitial‑
+ized,mcErrorLaunchFailure
+查询指定事件的状态。如果相应流（指定给 mcEventRecord() ）中的所有命令都已完成，此函数会
+返回 mcErrorNotReady。如果该工作尚未完成，或者没有对事件调用 mcEventRecord() ，则返回
+mcSuccess。
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventRecord, mcEventDestroy,
+mcEventSynchronize,mcEventElapsedTime
+2.5.3.7 mcError_t mcEventRecord (mcEvent_t event, mcStream_t stream
+__dparmnullptr)
+在指定流中记录事件。
+参数
+inevent 要记录的事件
+instream 在其中要记录事件的流句柄
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 55
+
+===== Page 69 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorInvalidValue, #mcErrorNotInitialized, mcErrorInvalidHandle, mcErrorLaunch‑
+Failure
+必须使用 mcEventQuery() 或mcEventSynchronize() 来确定事件何时从 recording（在调用
+mcEventRecord() 之后）转换为recorded（如果请求，设置时间戳时） 。
+在该流中所有先前的命令都已执行完毕之后，记录在非空流中的事件在到达指定流的头部时，将从
+recording状态转换为recorded状态。
+如果之前在此事件上调用过 mcEventRecord() ，则此调用将覆盖事件中的任何现有状态。
+如果对当前正在记录的事件调用此函数，则结果未定义：
+任何一个未完成的记录都可能将状态保存到事件中，并且顺序不受保证。
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventQuery, mcEventSynchronize,
+mcEventDestroy,mcEventElapsedTime
+2.5.3.8 mcError_t mcEventRecordWithFlags (mcEvent_t event, mcStream_t stream
+__dparmnullptr,unsignedintflags__dparm0)
+在指定流中记录事件。
+参数
+inevent 要记录的事件
+instream 在其中要记录事件的流
+inflags 操作的参数
+返回值
+mcSuccess, mcErrorInvalidValue, #mcErrorNotInitialized, mcErrorInvalidHandle, mcErrorLaunch‑
+Failure
+必须使用 mcEventQuery() 或mcEventSynchronize() 来确定事件何时从 recording（在调用
+mcEventRecordWithFlags() 之后）转换为recorded（如果请求，设置时间戳时） 。
+在该流中所有先前的命令都已执行完毕之后，记录在非空流中的事件在到达指定流的头部时，将从
+recording状态转换为recorded状态。
+如果之前在此事件上调用过 mcEventRecordWithFlags() ，则此调用将覆盖事件中的任何现有状态。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 56
+
+===== Page 70 =====
+MXMACA®运行时API参考
+如果对当前正在记录的事件调用此函数，则结果未定义：
+任何一个未完成的记录都可能将状态保存到事件中，并且顺序不受保证。
+标志包括：
+•mcEventRecordDefault：默认事件记录标志。
+•mcEventRecordExternal：在执行流捕获时，事件在图中被捕获为外部事件节点。
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventQuery, mcEventSynchronize,
+mcEventDestroy,mcEventElapsedTime
+2.5.3.9 mcError_tmcEventSynchronize(mcEvent_tevent)
+等待事件完成。
+此函数将阻塞，直到事件准备就绪，等待在使用 mcEventRecord() 记录事件时指定的流中先前所有的
+工作。
+如果尚未对事件调用 mcEventRecord() ，此函数将立即返回。
+参数
+inevent要等待的事件
+返回值
+mcSuccess, mcErrorInvalidValue, #mcErrorNotInitialized, mcErrorInvalidHandle, mcErrorLaunch‑
+Failure
+另请参阅
+mcEventCreate, mcEventCreateWithFlags, mcEventQuery, mcEventDestroy, mcEven‑
+tRecord,mcEventElapsedTime
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 57
+
+===== Page 71 =====
+MXMACA®运行时API参考
+2.6占用（Occupancy ）
+2.6.1模块描述
+本章节介绍MXMACA运行时API的占用函数。
+2.6.2函数
+•mcError_t mcOccupancyAvailableDynamicSMemPerBlock (size_t *dynamicSmemSize,
+constvoid*f,intnumBlocks,intblockSize)
+在AP上启动numBlocks块时，返回每个块可用的动态共享内存。
+•mcError_t mcOccupancyMaxPotentialBlockSize (int *gridSize, int *blockSize, const void *f,
+size_tdynSharedMemPerBlk,intblockSizeLimit)
+确定网格和块大小以实现内核的最大占用率。
+•mcError_t mcOccupancyMaxPotentialBlockSizeWithFlags (int *gridSize, int *blockSize,
+constvoid*f,size_tdynSharedMemPerBlk,intblockSizeLimit,unsignedintflags)
+返回具有指定标志的设备函数达到最大潜在占用率的网格和块大小。
+•mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessor (int*numBlocks, constvoid*f,
+intblockSize,size_tdynamicSMemSize)
+在*numBlocks中返回设备函数的每个流式多处理器的最大活跃块数。
+•mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessorWithFlags (int *numBlocks,
+constvoid*f,intblockSize,size_tdynamicSMemSize,unsignedintflags)
+返回具有指定标志的设备函数的占用率。
+•mcError_t mcModuleOccupancyMaxActiveBlocksPerMultiprocessor (int *numBlocks, mc‑
+Function_tf,intblockSize,size_tdynamicSMemSize)
+在*numBlocks中返回设备函数句柄的每个流式多处理器的最大活跃块数。
+2.6.3函数介绍
+2.6.3.1 mcError_t mcModuleOccupancyMaxActiveBlocksPerMultiprocessor (int * num‑
+Blocks,mcFunction_tf,intblockSize,size_tdynamicSMemSize)
+在*numBlocks中返回设备函数句柄的每个流式多处理器的最大活跃块数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 58
+
+===== Page 72 =====
+MXMACA®运行时API参考
+参数
+outnumBlocks 返回的占用率
+inf 计算占用率的内核函数句柄
+inblockSize 内核要启动的块大小
+indynamicSMemSize 每个块的预期动态共享内存使用量，以字节为单位
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidDeviceFunction,mcErrorInvalidValue
+2.6.3.2 mcError_t mcOccupancyAvailableDynamicSMemPerBlock (size_t * dynamic‑
+SmemSize,constvoid*f,intnumBlocks,intblockSize)
+在AP上启动numBlocks块时，返回每个块可用的动态共享内存。
+参数
+outdynamicSmemSize 返回的最大动态共享内存
+inf 计算占用率的内核函数
+innumBlocks SM上要启动的块数
+inblockSize 块的大小
+返回值
+mcSuccess,mcInvalidDevice,mcErrorInvalidValue
+2.6.3.3 mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessor (int * numBlocks,
+constvoid*f,intblockSize,size_tdynamicSMemSize)
+在*numBlocks中返回设备函数的每个流式多处理器的最大活跃块数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 59
+
+===== Page 73 =====
+MXMACA®运行时API参考
+参数
+outnumBlocks 返回的占用率
+inf 计算占用率的内核函数
+inblockSize 内核要启动的块大小
+indynamicSMemSize 每个块的预期动态共享内存使用量，以字节为单位
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidDeviceFunction,mcErrorInvalidValue
+2.6.3.4 mcError_t mcOccupancyMaxActiveBlocksPerMultiprocessorWithFlags (int * num‑
+Blocks,constvoid*f,intblockSize,size_tdynamicSMemSize,unsignedintflags)
+返回具有指定标志的设备函数的占用率。
+参数
+outnumBlocks 返回的占用率
+inf 计算占用率的内核函数
+inblockSize 内核要启动的块大小
+indynamicSMemSize 每个块的预期动态共享内存使用量，以字节为单位
+inflags 占用率计算器的请求行为
+在*numBlocks中返回设备函数的每个流式多处理器的最大活跃块数。flags参数控制特殊情况的处理
+方式。有效的flags有：
+•mcOccupancyDefault：将默认行为保持为mcOccupancyMaxPotentialBlockSize。
+•mcOccupancyDisableCachingOverride：此标志将抑制平台上全局缓存影响占用率的默认行为。在
+这样的平台上，如果启用了缓存，但每个块SM资源的使用为零占用，则占用率计算器将计算占用率，
+就好像禁用了缓存一样。在这种情况下，设置此标志会使占用率计算器返回0。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 60
+
+===== Page 74 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidDeviceFunction,mcErrorInvalidValue
+2.6.3.5 mcError_t mcOccupancyMaxPotentialBlockSize (int * gridSize, int * blockSize,
+constvoid*f,size_tdynSharedMemPerBlk,intblockSizeLimit)
+确定网格和块大小以实现内核的最大占用率。
+参数
+outgridSize 最大潜在占用率的最小网格尺寸
+outblockSize 最大潜在占用率的块大小
+inf 计算占用率的内核函数
+indynSharedMemPerBlk 每个块的动态共享内存使用情况，以字节为单位
+inblockSizeLimit 内核的最大块大小，使用0表示没有限制
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidValue,mcErrorInvalidDeviceFuntion
+2.6.3.6 mcError_t mcOccupancyMaxPotentialBlockSizeWithFlags (int * gridSize, int *
+blockSize, const void * f, size_t dynSharedMemPerBlk, int blockSizeLimit, un‑
+signedintflags)
+返回具有指定标志的设备函数达到最大潜在占用率的网格和块大小。
+参数
+outgridSize 最大潜在占用率的最小网格尺寸
+outblockSize 最大潜在占用率的块大小
+inf 计算占用率的内核函数
+indynSharedMemPerBlk 每个块的动态共享内存使用情况，以字节为单位
+inblockSizeLimit 内核的最大块大小，使用0表示没有限制
+inflags 占用率计算器的请求行为
+在*gridSize和*blockSize中返回一个建议的网格/块大小对，可实现最佳潜在占用率（即具有最小块数
+的最大活跃扭曲数） 。flags参数控制特殊情况的处理方式。有效的flags有：
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 61
+
+===== Page 75 =====
+MXMACA®运行时API参考
+•mcOccupancyDefault：将默认行为保持为mcOccupancyMaxPotentialBlockSize。
+•mcOccupancyDisableCachingOverride：此标志将抑制平台上全局缓存影响占用率的默认行为。在
+这样的平台上，如果启用了缓存，但每个块SM资源的使用为零占用，则占用率计算器将计算占用率，
+就好像禁用了缓存一样。在这种情况下，设置此标志会使占用率计算器返回0。
+返回值
+mcSuccess,mcErrorInvalidDevice,mcErrorInvalidValue,mcErrorInvalidDeviceFuntion
+2.7版本管理
+2.7.1模块描述
+本章节介绍MXMACA运行时API的版本管理函数。
+2.7.2函数
+•mcError_t mcRuntimeGetVersion (int*version)
+返回MXMACA运行时版本。
+•mcError_t mcDriverGetVersion (int*version)
+返回MXMACA驱动版本。
+2.7.3函数介绍
+2.7.3.1 mcError_tmcDriverGetVersion(int*version)
+返回MXMACA驱动版本。
+参数
+inversion 返回MC驱动版本
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 62
+
+===== Page 76 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+在*version中返回当前MC驱动实例的版本号。版本返回格式为：1000主版本+10次版本。例如，MC
+驱动1.2表示为：1020。
+如果版本参数为空，此函数会自动返回mcErrorInvalidValue。
+另请参阅
+mcRuntimeGetVersion
+2.7.3.2 mcError_tmcRuntimeGetVersion(int*version)
+返回MXMACA运行时版本。
+参数
+inversion 返回MXMACA运行时版本
+返回值
+mcSuccess,mcErrorInvalidValue
+在*version中返回当前MXMACA运行时实例的版本号。版本返回格式为：1000主版本+10次版本。例
+如，MXMACA运行时1.2表示为：1020。
+如果版本参数为空，此函数会自动返回mcErrorInvalidValue。
+另请参阅
+mcDriverGetVersion
+2.8错误处理
+2.8.1模块描述
+本章节介绍MXMACA运行时API的错误处理函数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 63
+
+===== Page 77 =====
+MXMACA®运行时API参考
+2.8.2函数
+•mcError_t mcGetLastError (void)
+返回MXMACA运行时API调用返回的最后一个错误。
+•mcError_t mcPeekAtLastError (void)
+返回MXMACA运行时API调用返回的最后一个错误。
+•constchar* mcGetErrorName (mcError_tmc_error)
+以文本形式返回指定错误码的名称。
+•constchar* mcGetErrorString (mcError_tmc_error)
+返回易用的文本字符串消息来解释错误。
+2.8.3函数介绍
+2.8.3.1 constchar*mcGetErrorName(mcError_tmc_error)
+以文本形式返回指定错误码的名称。
+参数
+inmc_error 要转换为名称的错误码
+返回值
+指向以 \0结尾的错误名称的constchar指针
+返回一个包含枚举中错误码名称的字符串。 如果错误代码无法识别，则返回 “unrecoginzederrorcode” 。
+另请参阅
+mcGetErrorString,mcGetLastError,#mcPeekAtLastError
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 64
+
+===== Page 78 =====
+MXMACA®运行时API参考
+2.8.3.2 constchar*mcGetErrorString(mcError_tmc_error)
+返回易用的文本字符串消息来解释错误。
+参数
+inmc_error 要转换为字符串的错误码
+返回值
+指向以 \0结尾的错误字符串的constchar指针
+返回一个枚举中错误码的描述字符串。如果错误代码无法识别，则返回“unrecoginzederrorcode” 。
+另请参阅
+mcGetErrorName,mcGetLastError,mcPeekAtLastError
+2.8.3.3 mcError_tmcGetLastError(void)
+返回MXMACA运行时API调用返回的最后一个错误。
+返回值
+从活跃主机线程调用的最后一个MC返回错误码。
+返回同一个主机线程中任意运行时调用返回的最后一个错误，然后将保存的错误重置为mcSuccess。
+另请参阅
+mcGetErrorString,mcGetLastError,mcPeekAtLastError
+2.8.3.4 mcError_tmcPeekAtLastError(void)
+返回MXMACA运行时API调用返回的最后一个错误。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 65
+
+===== Page 79 =====
+MXMACA®运行时API参考
+返回值
+从活跃主机线程调用的最后一个MC返回错误码。
+返回同一个主机线程中任意运行时调用产生的最后一个错误。 请注意， 此调用不会像 mcGetLastError()
+那样将错误重置为mcSuccess。
+另请参阅
+mcGetErrorString,mcGetLastError,mcPeekAtLastError
+2.9内存分配（ MemoryMalloc ）
+2.9.1模块描述
+本章节介绍MXMACA运行时API的内存分配函数。
+2.9.2函数
+•mcError_t mcMalloc (void**ptr,size_tsizeBytes)
+分配设备上的内存。
+•mcError_t mcFree (void*ptr)
+释放设备或主机上的内存。
+•mcError_t mcMallocHost (void **ptr, size_t size, unsigned int flags
+__dparm(mcMallocHostDefault))
+分配设备可访问的、页面锁定的主机内存。
+•mcError_t mcFreeHost (void*ptr)
+释放主机上的内存。
+•mcError_t mcMallocPitch (void**ptr,size_t*pitch,size_twidth,size_theight)
+分配设备上的pitched内存。
+•mcError_t mcMalloc3D (structmcPitchedPtr *pitchedDevPtr,struct mcExtent extent)
+分配设备上的逻辑三维内存对象设。分配设备上最小宽 * 高 * 深字节的线性内存，并返回
+mcPitchedPtr ，其中 ptr 是指向已分配内存的指针。此函数可以填充分配，以确保满足硬件对
+齐要求。pitchedDevPtr的pitch字段中返回的间距是分配宽度，以字节为单位。
+•mcError_t mcHostRegister (void *hostPtr, size_t sizeBytes, unsigned int flags
+__dparm(mcHostRegisterDefault))
+将主机内存注册为页面锁定内存，以便可以从当前设备访问。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 66
+
+===== Page 80 =====
+MXMACA®运行时API参考
+•mcError_t mcHostUnregister (void*hostPtr)
+注销已用mcHostRegister注册的内存范围。
+•mcError_t mcHostGetDevicePointer (void **devPtr, void *hostPtr, unsigned int flags
+__dparm(0))
+获取通过mcHostMalloc分配或由mcHostRegister注册的内存的设备指针。
+•mcError_t mcHostGetFlags (unsignedint*flagsPtr,void*hostPtr)
+传回用于分配由mcMallocHost分配或由mcHostRegister注册的固页主机内存的标志。
+•mcError_t mcExtMallocWithFlags (void**ptr,size_tsizeBytes,unsignedintflags)
+分配默认加速器上的内存。
+2.9.3函数介绍
+2.9.3.1 mcError_tmcExtMallocWithFlags(void**ptr,size_tsizeBytes,unsignedintflags)
+分配默认加速器上的内存。
+参数
+outptr指向已分配内存的指针
+insize请求的内存大小
+inflags内存分配的类型
+如果大小为0，则不分配内存，*ptr返回nullptr，且此函数返回mcSuccess。
+返回值
+mcSuccess,#mcErrorOutOfMemory,mcErrorInvalidValue(badcontext,null*ptr)
+另请参阅
+mcMallocPitch, mcFree, mcMallocArray, mcFreeArray, mcMalloc3D, mcMalloc3DArray,
+mcFreeHost,mcMallocHost
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 67
+
+===== Page 81 =====
+MXMACA®运行时API参考
+2.9.3.2 mcError_tmcFree(void*ptr)
+释放设备或主机上的内存。
+参数
+inptr指向待释放的内存的指针
+返回值
+mcSuccess,mcErrorInvalidValue(pointerisinvalid)
+释放ptr指向的内存空间， 该内存空间必须由之前对 mcMalloc() 、mcMallocPitch() 、mcMallocHost()
+等的调用返回。另外，如果之前已经调用过mcFree(ptr)，则会返回错误。如果ptr为0，则不执行任何
+操作。mcFree() 失败时，返回mcErrorInvalidValue。
+2.9.3.3 mcError_tmcFreeHost(void*ptr)
+释放主机上的内存。
+参数
+inptr指向待释放的内存的指针
+返回值
+mcSuccess,mcErrorInvalidValue(pointerisinvalid)
+释放ptr指向的内存空间，该内存空间必须由之前对 mcMallocHost() 的调用返回。另外，如果之前已
+经调用过mcFreeHost(ptr)，则会返回错误。如果ptr为0，则不执行任何操作。 mcFreeHost() 失败时，
+返回mcErrorInvalidValue。
+2.9.3.4 mcError_t mcHostGetDevicePointer (void ** devPtr, void * hostPtr, unsigned int
+flags__dparm0)
+获取通过mcHostMalloc分配或由mcHostRegister注册的内存的设备指针。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 68
+
+===== Page 82 =====
+MXMACA®运行时API参考
+参数
+outdevPtr 指向内存的设备指针
+inhostPtr 指向内存的主机指针
+inflags 扩展的标志，目前默认为0
+返回值
+mcSuccess,mcErrorInvalidValue
+对于设备属性 mcDevAttrCanUseHostPointerForRegisteredMem 具有非零值的设备，也可以使用主
+机指针 devPtr 从设备访问内存。 mcHostGetDevicePointer() 返回的设备指针可能与原始主机指针
+devPtr匹配或不匹配，取决于应用程序可见的设备。
+如果应用程序可见的所有设备的设备属性都为非零值，则 mcHostGetDevicePointer() 返回的设备指
+针将与原始指针devPtr匹配。
+如果应用程序可见的任意设备的设备属性为零值，则 mcHostGetDevicePointer() 返回的设备指针将
+与原始主机指针devPtr不匹配，但只要启用了统一虚拟寻址（UVA,UnifiedVirtualAddressing） ，它将
+适用于所有设备。在这样的系统中，使用设备属性具有非零值的设备上的任一指针来访问存储器是有效
+的。然而，请注意，这样的设备应该仅使用两个指针中的一个来访问存储器，而不是同时使用这两个指
+针。
+2.9.3.5 mcError_tmcHostGetFlags(unsignedint*flagsPtr,void*hostPtr)
+传回用于分配由mcMallocHost分配或由mcHostRegister注册的固页主机内存的标志。
+参数
+inhostPtr 指向内存的主机指针
+outflagsPtr 主机内存的标志
+返回值
+mcSuccess,mcErrorInvalidValue
+如果输入指针不在由 mcMallocHost() 分配或由 mcHostRegister() 注册的地址范围内，则 mcHost‑
+GetFlags() 将失败。
+注解:
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 69
+
+===== Page 83 =====
+MXMACA®运行时API参考
+•此函数还可能返回先前异步启动的错误码。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+另请参阅
+mcMallocHost,mcHostRegister
+2.9.3.6 mcError_t mcHostRegister (void * hostPtr, size_t sizeBytes, unsigned int flags
+__dparmmcHostRegisterDefault)
+将主机内存注册为页面锁定内存，以便可以从当前设备访问。
+参数
+inhostPtr 指向内存的主机指针
+insizeBytes 将要注册的内存字节数
+inflags 扩展的标志，目前默认为0
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+页面锁定由 hostPtr 和 sizeBytes 指定的内存范围，并将其映射到由 flags 指定的设备。这个内存范围
+也被添加到与 mcMalllocHost() 相同的跟踪机制中，以自动加速对 mcMemcpy*() 等函数的调用。由
+于可以从设备直接访问此内存，因此可以使用比未注册的分页内存高得多的带宽来读取或写入此内
+存。页面锁定过多的内存可能会降低系统性能，因为这会减少系统可用于分页的内存容量。因此，最
+好谨慎地使用此函数来注册用于主机和设备之间数据交换的交换区（staging area） 。只有设备属性
+mcDevAttrHostRegisterSupported具有非零值的设备才支持mcHostRegister。
+flags参数允许指定影响分配的不同选项，如下所示。
+•mcHostRegisterDefault：内存是映射的，且可移植的。
+•mcHostRegisterPortable：所有上下文都认为内存是已注册的。
+•mcHostRegisterMapped： 将分配映射到当前设备的地址空间中。 可以通过mcHostGetDevicePointer
+获取设备指针。
+对于设备属性mcDevAttrCanUseHostPointerForRegisteredMem具有非零值的设备，也可以使用主机
+指针 ptr 从设备访问内存。 mcHostGetDevicePointer() 返回的设备指针可能与原始主机指针 ptr 匹
+配或不匹配，取决于应用程序可见的设备。如果应用程序可见的所有设备的设备属性都为非零值，则
+mcHostGetDevicePointer() 返回的设备指针将与原始指针ptr匹配。如果应用程序可见的任意设备的
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 70
+
+===== Page 84 =====
+MXMACA®运行时API参考
+设备属性为零值，则 mcHostGetDevicePointer() 返回的设备指针将与原始主机指针ptr不匹配，但
+只要启用了UVA，它将适用于所有设备。在这样的系统中，使用设备属性具有非零值的设备上的任一指
+针来访问存储器是有效的。然而，请注意，这样的设备应该仅使用两个指针中的一个来访问存储器，而
+不是同时使用这两个指针。
+由此函数进行页面锁定的内存必须使用 mcHostUnregister() 进行注销。
+2.9.3.7 mcError_tmcHostUnregister(void*hostPtr)
+注销已用mcHostRegister注册的内存范围。
+参数
+inhostPtr 指向要注销的内存的主机指针
+返回值
+mcSuccess,mcErrorInvalidValue
+取消映射其基地址由hostPtr指定的内存范围，并再次使其分页。
+基地址必须与指定给 mcHostRegister() 的基地址相同。
+2.9.3.8 mcError_tmcMalloc(void**ptr,size_tsizeBytes)
+分配设备上的内存。
+参数
+outptr 指向已分配设备内存的指针
+insizeBytes 请求的分配大小，以字节为单位
+返回值
+mcSuccess, mcErrorMemoryAllocation (bad context, not enough memory), mcErrorInvalidValue
+(null*ptr)
+在设备上分配sizeBytes字节的线性内存，并在*ptr中返回一个指向已分配内存的指针。已分配内存对
+于任何类型的变量都是适当对齐的。如果内存不足， mcMalloc() 会在失败时返回mcErrorMemoryAl‑
+location。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 71
+
+===== Page 85 =====
+MXMACA®运行时API参考
+2.9.3.9 mcError_tmcMalloc3D(structmcPitchedPtr*pitchedDevPtr,structmcExtentex‑
+tent)
+分配设备上的逻辑三维内存对象设。 分配设备上最小宽*高*深字节的线性内存， 并返回 mcPitchedPtr ，
+其中ptr是指向已分配内存的指针。此函数可以填充分配，以确保满足硬件对齐要求。pitchedDevPtr的
+pitch字段中返回的间距是分配宽度，以字节为单位。
+参数
+outpitchedDevPtr 指向已分配pitched设备内存的指针
+inextent 请求的分配大小，以字节为单位
+返回值
+错误码
+2.9.3.10 mcError_t mcMallocHost (void ** ptr, size_t size, unsigned int flags
+__dparmmcMallocHostDefault)
+分配设备可访问的、页面锁定的主机内存。
+参数
+outptr指向已分配主机固页内存的指针
+insize请求的内存大小
+inflags已分配内存的请求属性
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+分配页面锁定且设备可访问的size字节的主机内存。驱动跟踪此函数分配的虚拟内存范围，并自动加速
+对mcMemcpy*()等函数的调用。由于可以从设备直接访问此内存，因此可以使用比malloc()等函数获
+得的分页内存高得多的带宽来读取或写入此内存。使用 mcMallocHost() 分配过多的内存可能会降低系
+统性能，因为它会减少系统可用于分页的内存容量。因此，最好谨慎地使用此函数来分配用于主机和设
+备之间数据交换的交换区。
+flags参数允许指定影响分配的不同选项，如下所示。
+•mcMallocHostDefault：内存是映射的，且可移植的。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 72
+
+===== Page 86 =====
+MXMACA®运行时API参考
+•mcMallocHostPortable：所有上下文都认为内存是注册的。
+•mcMallocHostMapped：将分配映射到当前设备的地址空间中。可以通过mcHostGetDevicePointer
+获取设备指针。
+为了使mcMallocHostMapped标志生效，MC上下文必须支持mcDeviceMapHost标志，该标志可以用
+mcGetDeviceFlags() 来检查。mcDeviceMapHost标志是为通过运行时API创建的上下文隐式设置的。
+2.9.3.11 mcError_tmcMallocPitch(void**ptr,size_t*pitch,size_twidth,size_theight)
+分配设备上的pitched内存。
+参数
+outptr 指向已分配设备内存的指针
+outpitch 分配的间距，以字节为单位
+inwidth 请求的pitched分配宽度，以字节为单位
+inheight 请求的pitched分配高度
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+在设备上分配至少width*height字节的线性内存，并在*devPtr中返回指向已分配内存的指针。该函数
+可以填充分配，以确保当地址从一行更新到另一行时，任何给定行中的对应指针将继续满足用于合并的
+对齐要求。 mcMallocPitch() 在*pitch中返回的间距是分配宽度，以字节为单位。pitch的预期用途是
+作为分配的单独参数，用于计算二维数组内的地址。给定类型T数组元素的行和列，地址计算为：
+T*pElement=(T*)((char*)BaseAddress+Row*pitch)+Column;
+对于二维数组的分配，建议程序员考虑使用 mcMallocPitch() 执行间距分配。由于硬件中的间距对齐
+限制，如果应用程序将在设备内存的不同区域之间执行二维内存复制，则情况尤其如此。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 73
+
+===== Page 87 =====
+MXMACA®运行时API参考
+另请参阅
+mcMalloc,mcFree,mcMallocArray,mcFreeArray,mcMallocHost,mcFreeHost,mcMalloc3D,mcMal‑
+loc3DArray
+2.10内存复制
+2.10.1模块描述
+本章节介绍MXMACA运行时API的内存复制函数。
+2.10.2函数
+•mcError_t mcMemcpy (void*dst,constvoid*src,size_tcount,mcMemcpyKindkind)
+将数据从src复制到dst。src和dst不能重叠。
+•mcError_t mcMemcpyAsync (void*dst,constvoid*src,size_tcount,mcMemcpyKindkind,mc‑
+Stream_tstream__dparm(0))
+将数据从src复制到dst。src和dst不能重叠。
+•mcError_t mcMemcpyWithStream (void*dst,constvoid*src,size_tsizeBytes,mcMemcpyKind
+kind,mcStream_tstream)
+使用Stream异步地将数据从src复制到dst。
+•mcError_t mcMemcpyPeer (void *dst, int dstDevice, const void *src, int srcDevice, size_t size‑
+Bytes)
+将内存从一个设备复制到另一个设备上。
+•mcError_t mcMemcpyPeerAsync (void*dst,intdstDevice,constvoid*src,intsrcDevice,size_t
+sizeBytes,mcStream_tstream)
+在两个设备之间异步复制内存。
+•mcError_t mcMemcpyParam2D (constmc_Memcpy2D *pCopy)
+复制二维数组的内存。
+•mcError_t mcMemcpyParam2DAsync (constmc_Memcpy2D *pCopy, mcStream_t stream
+__dparm(0))
+复制二维数组的内存。
+•mcError_t mcMemcpy2D (void *dst, size_t dpitch, const void *src, size_t spitch, size_t width,
+size_theight,mcMemcpyKindkind)
+在主机和设备之间复制数据。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 74
+
+===== Page 88 =====
+MXMACA®运行时API参考
+•mcError_t mcMemcpy2DAsync (void *dst, size_t dpitch, const void *src, size_t spitch, size_t
+width,size_theight,mcMemcpyKindkind,mcStream_tstream)
+将数据从src复制到dst。src和dst不能重叠。
+•mcError_t mcGetSymbolAddress (void**devPtr,constvoid*symbol)
+查找与MXMACA符号关联的地址。
+•mcError_t mcGetSymbolSize (size_t*size,constvoid*symbol)
+查找与MXMACA符号关联的对象的大小。
+•mcError_t mcMemcpyFromSymbol (void*dst,constvoid*symbol,size_tsizeBytes,size_toff‑
+set__dparm(0),mcMemcpyKindkind__dparm(mcMemcpyDefault))
+复制设备上给定符号的数据。
+•mcError_t mcMemcpyFromSymbolAsync (void *dst, const void *symbol, size_t sizeBytes,
+size_t offset __dparm(0), mcMemcpyKind kind __dparm(mcMemcpyDefault), mcStream_t
+stream__dparm(nullptr))
+异步复制设备上给定符号的数据。
+•mcError_t mcMemcpyToSymbol (const void *symbol, const void *src, size_t sizeBytes, size_t
+offset__dparm(0),mcMemcpyKindkind__dparm(mcMemcpyDefault))
+将数据复制到设备上的给定符号。
+•mcError_t mcMemcpyToSymbolAsync (const void *symbol, const void *src, size_t size‑
+Bytes,size_toffset__dparm(0),mcMemcpyKindkind__dparm(mcMemcpyDefault),mcStream_t
+stream__dparm(nullptr))
+将数据异步复制到设备上的给定符号。
+•mcError_t mcMemcpy2DUnaligned (constmc_Memcpy2D*pCopy)
+•mcError_t mcMemcpy3D (conststructmcMemcpy3DParms*pCopy)
+复制二维数组的内存。此函数根据指针值推断传输类型：主机到主机、主机到设备、设备到设备、设
+备到主机。
+•mcError_t mcMemcpy3DAsync (const struct mcMemcpy3DParms *pCopy, mcStream_t
+hStream)
+异步复制二维数组的内存。此函数根据指针值推断传输类型：主机到主机、主机到设备、设备到设备、
+设备到主机。
+•mcError_t mcMemcpy3DPeer (conststruct mcMemcpy3DParms *pCopy)
+在上下文之间异步复制内存。
+•mcError_t mcMemcpy3DPeerAsync (const struct mcMemcpy3DParms *pCopy, mcStream_t
+hStream)
+在上下文之间复制内存。
+•mcError_t mcMemcpyDtoD (mcDeviceptr_t dstDevice, mcDeviceptr_t srcDevice, size_t Byte‑
+Count)
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 75
+
+===== Page 89 =====
+MXMACA®运行时API参考
+在设备之间复制内存。
+•mcError_t mcMemcpyDtoDAsync (mcDeviceptr_t dstDevice, mcDeviceptr_t srcDevice, size_t
+ByteCount,mcStream_thStream)
+在设备之间异步复制内存。
+•mcError_t mcMemcpyDtoH (void*dstHost,mcDeviceptr_tsrcDevice,size_tByteCount)
+将内存从设备复制到主机。
+•mcError_t mcMemcpyDtoHAsync (void *dstHost, mcDeviceptr_t srcDevice, size_t ByteCount,
+mcStream_thStream)
+将内存从设备异步复制到主机。
+•mcError_t mcMemcpyHtoD (mcDeviceptr_tdstDevice,constvoid*srcHost,size_tByteCount)
+将内存从主机复制到设备。
+•mcError_t mcMemcpyHtoDAsync (mcDeviceptr_t dstDevice, const void *srcHost, size_t Byte‑
+Count,mcStream_thStream)
+将内存从主机异步复制到设备。
+2.10.3函数介绍
+2.10.3.1 mcError_tmcGetSymbolAddress(void**devPtr,constvoid*symbol)
+查找与MXMACA符号关联的地址。
+参数
+insymbol 设备符号指针
+outdevPtr 返回的与symbol关联的设备指针
+返回值
+mcSuccess,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice
+在*devPtr中返回设备上符号symbol的地址。symbol是驻留在全局或常量内存空间中的变量。如果
+找不到symbol，或者symbol没有在全局或常量内存空间中声明，则*devPtr保持不变，并返回错误
+mcErrorInvalidSymbol。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 76
+
+===== Page 90 =====
+MXMACA®运行时API参考
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+另请参阅
+mcGetSymbolSize,mcModuleGetGlobal
+2.10.3.2 mcError_tmcGetSymbolSize(size_t*size,constvoid*symbol)
+查找与MXMACA符号关联的对象的大小。
+参数
+insymbol 设备符号指针
+outsize 与symbol关联的对象的大小
+返回值
+mcSuccess,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice
+在 *size 中返回符号 symbol 的大小。symbol 是驻留在全局或常量内存空间中的变量。如果找不到
+symbol，或者symbol没有在全局或常量内存空间中声明，则*size保持不变，并返回错误mcErrorIn‑
+validSymbol。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+另请参阅
+mcGetSymbolAddress,mcModuleGetGlobal
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 77
+
+===== Page 91 =====
+MXMACA®运行时API参考
+2.10.3.3 mcError_t mcMemcpy (void * dst, const void * src, size_t count, mcMemcpyKind
+kind)
+将数据从src复制到dst。src和dst不能重叠。
+参数
+indst 目标内存地址
+insrc 源内存地址
+incount 要复制的大小，以字节为单位
+inkind 传输的类型
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+将count字节从src指向的内存区域复制到dst指向的内存区域，其中kind指定复制的方向，并且必须
+是mcMemcpyHostToHost、mcMemcpyHostToDevice、mcMemcpyDeviceToHost、mcMemcpyDe‑
+viceToDevice或mcMemcpyDefault其中之一。建议传递mcMemcpyDefault，在这种情况下，传输类
+型是从指针值推断出来的。但是，只有支持UVA的系统才允许使用mcMemcpyDefault。
+2.10.3.4 mcError_tmcMemcpy2D(void* dst, size_tdpitch, constvoid* src, size_tspitch,
+size_twidth,size_theight,mcMemcpyKindkind)
+在主机和设备之间复制数据。
+参数
+indst 目标内存地址
+indpitch 目标内存的pitch
+insrc 源内存地址
+inspitch 源存的pitch
+inwidth 矩阵传输的宽度（列） ，以字节为单位
+inheight 矩阵传输的高度（行）
+inkind 传输的类型
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 78
+
+===== Page 92 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInvalidPitchValue, mcErrorInvalidDevicePointer, mcEr‑
+rorInvalidMemcpyDirection
+另请参阅
+mcMemcpy , mcMemcpyToArray, mcMemcpy2DToArray, mcMemcpyFromArray, mcMemcpy‑
+ToSymbol ,mcMemcpyAsync
+2.10.3.5 mcError_t mcMemcpy2DAsync (void * dst, size_t dpitch, const void * src, size_t
+spitch,size_twidth,size_theight,mcMemcpyKindkind,mcStream_tstream)
+将数据从src复制到dst。src和dst不能重叠。
+参数
+indst 目标内存地址
+indpitch 目标内存的pitch
+insrc 源内存地址
+inspitch 源存的pitch
+inwidth 矩阵传输的宽度（列） ，以字节为单位
+inheight 矩阵传输的高度（行）
+inkind 传输的类型
+instream 流标识符
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation,mcErrorUnknown
+将一个矩阵 （每width字节的height行） 从src指向的内存区域复制到dst指向的内存区域， 其中kind指
+定复制的方向，并且必须是mcMemcpyHostToHost、mcMemcpyHostToDevice、mcMemcpyDevice‑
+ToHost、mcMemcpyDeviceToDevice或mcMemcpyDefault其中之一。建议传递mcMemcpyDefault，
+在这种情况下，传输类型是从指针值推断出来的。然而，只有支持UVA的系统才允许使用mcMemcpy‑
+Default。dpitch和spitch是dst和src指向的二维数组的内存宽度（以字节为单位） ，包括添加到每行
+末尾的填充。内存区域可能不重叠。width不得超过dpitch或spitch。
+使用与复制方向不匹配的 dst 和 src 指针调用 mcMemcpy2DAsync() 会导致未定义的行为。如果
+dpitch或spitch大于允许的最大值， mcMemcpy2DAsync() 会返回错误。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 79
+
+===== Page 93 =====
+MXMACA®运行时API参考
+mcMemcpy2DAsync() 相对于主机是异步的，因此调用可能在复制完成之前返回。可以选择性地通过
+传递非零stream参数将复制与流关联。如果kind是mcMemcpyHostToDevice或mcMemcpyDevice‑
+ToHost，并且 stream 不为零，则该副本可能与其他流中的操作重叠。mcMemcpy2DAsync() 不支持
+mcMemcpyHostToDevice和mcMemcpyDeviceToHost副本之间重叠。
+2.10.3.6 mcError_tmcMemcpy2DUnaligned(constmc_Memcpy2D*pCopy)
+复制二维数组的内存。
+参数
+pCopy[in] 内存复制的参数
+返回值
+mcSuccess,mcErrorInvalidValue
+2.10.3.7 mcError_tmcMemcpy3D(conststructmcMemcpy3DParms*pCopy)
+复制二维数组的内存。此函数根据指针值推断传输类型：主机到主机、主机到设备、设备到设备、设备
+到主机。
+参数
+inpCopy 内存复制的参数
+2.10.3.8 mcError_t mcMemcpy3DAsync (const struct mcMemcpy3DParms * pCopy, mc‑
+Stream_thStream)
+异步复制二维数组的内存。此函数根据指针值推断传输类型：主机到主机、主机到设备、设备到设备、设
+备到主机。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 80
+
+===== Page 94 =====
+MXMACA®运行时API参考
+参数
+inpCopy 内存复制的参数
+inhStream 流标识符
+2.10.3.9 mcError_tmcMemcpy3DPeer(conststructmcMemcpy3DParms*pCopy)
+在上下文之间异步复制内存。
+参数
+inpCopy 内存复制的参数
+2.10.3.10 mcError_t mcMemcpy3DPeerAsync (const struct mcMemcpy3DParms * pCopy,
+mcStream_thStream)
+在上下文之间复制内存。
+参数
+inpCopy 内存复制的参数
+inhStream 流标识符
+2.10.3.11 mcError_t mcMemcpyAsync (void * dst, const void * src, size_t count, mcMem‑
+cpyKindkind,mcStream_tstream__dparm0)
+将数据从src复制到dst。src和dst不能重叠。
+参数
+indst 目标内存地址
+insrc 源内存地址
+insizeBytes 要复制的大小，以字节为单位
+inkind 传输的类型
+instream 流标识符
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 81
+
+===== Page 95 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+将count字节从src指向的内存区域复制到dst指向的内存区域，其中kind指定复制的方向，并且必须
+是mcMemcpyHostToHost、mcMemcpyHostToDevice、mcMemcpyDeviceToHost、mcMemcpyDe‑
+viceToDevice或mcMemcpyDefault其中之一。建议传递mcMemcpyDefault，在这种情况下，传输类
+型是从指针值推断出来的。但是，只有支持UVA的系统才允许使用mcMemcpyDefault。
+mcMemcpyAsync() 相对于主机是异步的，因此调用可能在复制完成之前返回。可以选择性地通过传
+递非零 stream 参数将复制与流关联。如果 kind 是 mcMemcpyHostToDevice 或 mcMemcpyDevice‑
+ToHost，并且 stream 不为零，则该副本可能与其他流中的操作重叠。 mcMemcpyAsync() 不支持
+mcMemcpyHostToDevice和mcMemcpyDeviceToHost副本之间重叠。
+如果未固定主机或目标，则将同步执行内存复制。为了获得最佳性能，请使用mcMallocHost来分配异
+步传输的主机内存。
+2.10.3.12 mcError_tmcMemcpyDtoD(mcDeviceptr_tdstDevice,mcDeviceptr_tsrcDevice,
+size_tByteCount)
+在设备之间复制内存。
+参数
+indstDevice 目标设备指针
+insrcDevice 源设备指针
+inByteCount 内存复制的大小，以字节为单位
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+从设备内存复制到设备内存。dstDevice和srcDevice分别是目标和源的基址指针。ByteCount指定要
+复制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 82
+
+===== Page 96 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync, mcMemcpyHtoD, mcMemcpyHtoDAsync,
+mcMemGetAddressRange,mcMemGetInfo,mcMemsetD2D8,mcMemsetD2D16,mcMemsetD2D32,
+mcMemsetD8, mcMemsetD16, mcMemsetD32, mcMemcpy, mcMemcpyToSymbol, mcMem‑
+cpyFromSymbol
+2.10.3.13 mcError_t mcMemcpyDtoDAsync (mcDeviceptr_t dstDevice, mcDeviceptr_t sr‑
+cDevice,size_tByteCount,mcStream_thStream)
+在设备之间异步复制内存。
+参数
+indstDevice 目标设备指针
+insrcDevice 源设备指针
+inByteCount 内存复制的大小，以字节为单位
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue,mcErrorInvalidResourceHandle
+从设备内存复制到设备内存。dstDevice和srcDevice分别是目标和源的基址指针。ByteCount指定要
+复制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•此函数使用标准默认流语义。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 83
+
+===== Page 97 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoH, mcMemcpyDtoHAsync, mcMemcpyHtoD,
+mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMemsetD2D8, mcMem‑
+setD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32, mcMemsetD32Async, mcMemcpyAsync, mcMemcpyToSymbolAsync, mcMem‑
+cpyFromSymbolAsync
+2.10.3.14 mcError_t mcMemcpyDtoH (void * dstHost, mcDeviceptr_t srcDevice, size_t
+ByteCount)
+在主机和设备之间复制数据。
+参数
+indstHost 目标主机指针
+insrcDevice 源设备指针
+inByteCount 内存复制的大小，以字节为单位
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+从设备内存复制到主机内存。dstHost和srcDevice分别是目标和源的基址指针。ByteCount指定要复
+制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•请求的内存区域必须完全注册到MXMACA，或者在主机分页传输时，根本不注册。不支持跨越已
+注册和未注册到MXMACA的分配的内存区域，并且会返回mcErrorInvalidValue。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 84
+
+===== Page 98 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoHAsync, mcMemcpy‑
+HtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMemsetD2D8,
+mcMemsetD2D16, mcMemsetD2D32, mcMemsetD8, mcMemsetD16, mcMemsetD32, mcMemcpy,
+mcMemcpyFromSymbol
+2.10.3.15 mcError_t mcMemcpyDtoHAsync (void * dstHost, mcDeviceptr_t srcDevice,
+size_tByteCount,mcStream_thStream)
+在主机和设备之间异步复制数据。
+参数
+indstHost 目标主机指针
+insrcDevice 源设备指针
+inByteCount 内存复制的大小，以字节为单位
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue,mcErrorInvalidResourceHandle
+从设备内存复制到主机内存。dstHost和srcDevice分别是目标和源的基址指针。ByteCount指定要复
+制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•此函数使用标准默认流语义。
+•请求的内存区域必须完全注册到MXMACA，或者在主机分页传输时，根本不注册。不支持跨越已
+注册和未注册到MXMACA的分配的内存区域，并且会返回mcErrorInvalidValue。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 85
+
+===== Page 99 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyHtoD,
+mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMemsetD2D8, mcMem‑
+setD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32, mcMemsetD32Async, mcMemcpyAsync, mcMemcpyToSymbolAsync, mcMem‑
+cpyFromSymbolAsync
+2.10.3.16 mcError_t mcMemcpyFromSymbol (void * dst, const void * sym‑
+bol, size_t sizeBytes, size_t offset __dparm0, mcMemcpyKind kind
+__dparmmcMemcpyDefault)
+从设备上的给定符号指针复制数据。
+参数
+indst 目标内存地址
+insymbol 设备符号地址
+insizeBytes 内存复制的大小，以字节为单位
+inoffset 从符号地址开始的偏移量（offset） ，以字节为单位
+inkind 内存复制的方向
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice,mcEr‑
+rorInvalidMemcpyDirection
+将sizeBytes字节从符号symbol开头的offset字节指向的内存区域复制到dst指向的内存区域。内存
+域可能不重叠。symbol是驻留在全局或常量内存空间中的变量。建议将mcMemcpyDefault作为kind
+的传递，因为MXMACA支持UVA。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 86
+
+===== Page 100 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy, mcMemcpy2D, mcMemcpy2DToArray, mcMemcpyToSymbol, mcMemcpyAsync,
+mcMemcpy2DAsync, mcMemcpyToSymbolAsync, mcMemcpyFromSymbolAsync, mcMemcpyD‑
+toH,mcMemcpyDtoD
+2.10.3.17 mcError_t mcMemcpyFromSymbolAsync (void * dst, const void * sym‑
+bol, size_t sizeBytes, size_t offset __dparm0, mcMemcpyKind kind
+__dparmmcMemcpyDefault,mcStream_tstream__dparmnullptr)
+异步复制设备上给定符号的数据。
+参数
+indst 目标内存地址
+insymbol 设备符号地址
+insizeBytes 内存复制的大小，以字节为单位
+inoffset 从符号地址开始的偏移量（offset） ，以字节为单位
+inkind 内存复制的方向
+instream 流标识符
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice,mcEr‑
+rorInvalidMemcpyDirection
+将sizeBytes字节从符号symbol开头的offset字节指向的内存区域复制到dst指向的内存区域。内存
+域可能不重叠。symbol是驻留在全局或常量内存空间中的变量。建议将mcMemcpyDefault作为kind
+的传递，因为MXMACA支持UVA。
+mcMemcpyAsync() 相对于主机是异步的，因此调用可能在复制完成之前返回。可以选择性地通过传
+递非零stream参数将复制与流关联。如果流不为零，则复制可能与其他流中的操作重叠。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•此函数使用标准默认流语义。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 87
+
+===== Page 101 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy, mcMemcpy2D, mcMemcpy2DToArray, mcMemcpyToSymbol, mcMemcpyFromSym‑
+bol, mcMemcpyAsync, mcMemcpy2DAsync, mcMemcpyToSymbolAsync, mcMemcpyDtoHAsync,
+mcMemcpyDtoDAsync
+2.10.3.18 mcError_t mcMemcpyHtoD (mcDeviceptr_t dstDevice, const void * srcHost,
+size_tByteCount)
+将内存从主机复制到设备。
+参数
+indstDevice 目标设备指针
+insrcHost 源主机指针
+inByteCount 内存复制的大小，以字节为单位
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+从主机内存复制到设备内存。dstDevice和srcHost分别是目标和源的基址指针。ByteCount指定要复
+制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•请求的内存区域必须完全注册到MXMACA，或者在主机分页传输时，根本不注册。不支持跨越已
+注册和未注册到MXMACA的分配的内存区域，并且会返回mcErrorInvalidValue。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMemsetD2D8, mcMem‑
+setD2D16,mcMemsetD2D32,mcMemsetD8,mcMemsetD16,mcMemsetD32,mcMemcpy,mcMem‑
+cpyToSymbol
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 88
+
+===== Page 102 =====
+MXMACA®运行时API参考
+2.10.3.19 mcError_t mcMemcpyHtoDAsync (mcDeviceptr_t dstDevice, const void * sr‑
+cHost,size_tByteCount,mcStream_thStream)
+将内存从主机异步复制到设备。
+参数
+indstDevice 目标设备指针
+insrcHost 源主机指针
+inByteCount 内存复制的大小，以字节为单位
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue,mcErrorInvalidResourceHandle
+从主机内存复制到设备内存。dstDevice和srcHost分别是目标和源的基址指针。ByteCount指定要复
+制的字节数。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•此函数使用标准默认流语义。
+•请求的内存区域必须完全注册到MXMACA，或者在主机分页传输时，根本不注册。不支持跨越已
+注册和未注册到MXMACA的分配的内存区域，并且会返回mcErrorInvalidValue。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDto‑
+HAsync, mcMemcpyHtoD, mcMemGetAddressRange, mcMemGetInfo, mcMemsetD2D8,
+mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32,mcMemsetD32Async,mcMemcpyAsync,mcMemcpyToSymbolAsync
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 89
+
+===== Page 103 =====
+MXMACA®运行时API参考
+2.10.3.20 mcError_tmcMemcpyParam2D(constmc_Memcpy2D*pCopy)
+复制二维数组的内存。
+参数
+inpCopy 内存复制的参数
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInvalidPitchValue, mcErrorInvalidDevicePointer, mcEr‑
+rorInvalidMemcpyDirection
+另请参阅
+mcMemcpy ,mcMemcpy2D , mcMemcpyToArray, mcMemcpy2DToArray, mcMemcpyFromArray,
+mcMemcpyToSymbol ,mcMemcpyAsync
+2.10.3.21 mcError_t mcMemcpyParam2DAsync (const mc_Memcpy2D * pCopy, mc‑
+Stream_tstream__dparm0)
+复制二维数组的内存。
+参数
+inpCopy 内存复制的参数
+instream 要使用的流
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInvalidPitchValue, mcErrorInvalidDevicePointer, mcEr‑
+rorInvalidMemcpyDirection
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 90
+
+===== Page 104 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy ,mcMemcpy2D , mcMemcpyToArray, mcMemcpy2DToArray, mcMemcpyFromArray,
+mcMemcpyToSymbol ,mcMemcpyAsync
+2.10.3.22 mcError_t mcMemcpyPeer (void * dst, int dstDevice, const void * src, int srcDe‑
+vice,size_tsizeBytes)
+Copymemoryfromonedevicetomemoryonanotherdevice.
+参数
+outdst 目标设备指针
+indstDevice 目标设备
+insrc 源设备指针
+insrcDevice 源设备
+insizeBytes 内存复制的大小，以字节为单位
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDevice
+将内存从一个设备复制到另一个设备。dst是目标内存的基址设备指针，dstDevice是目标设备。src是
+源内存的基址设备指针，srcDevice是源设备。sizeBytes指定要复制的字节数。请注意，此函数相对于
+主机是异步的，但对当前设备、srcDevice和dstDevice中所有挂起和将来的异步工作进行序列化（使用
+mcMemcpyPeerAsync来避免这种同步） 。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•根据mcStreamAddCallback的指定，不能从回调中调用MXMACA函数。在这种情况下，mcEr‑
+rorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 91
+
+===== Page 105 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy,mcMemcpyAsync,mcMemcpyPeerAsync
+2.10.3.23 mcError_t mcMemcpyPeerAsync (void * dst, int dstDevice, const void * src, int
+srcDevice,size_tsizeBytes,mcStream_tstream)
+在两个设备之间异步复制内存。
+参数
+outdst 目标设备指针
+indstDevice 目标设备
+insrc 源设备指针
+insrcDevice 源设备
+insizeBytes 内存复制的大小，以字节为单位
+instream 流标识符
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDevice
+将内存从一个设备复制到另一个设备。dst是目标内存的基址设备指针，dstDevice是目标设备。src是
+源内存的基址设备指针，srcDevice是源设备。sizeBytes指定要复制的字节数。请注意，此函数相对于
+主机是异步的，所有工作都在其他设备上进行。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出异步行为。
+•此函数使用标准默认流语义。
+•根据mcStreamAddCallback的指定，不能从回调中调用MXMACA函数。在这种情况下，mcEr‑
+rorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 92
+
+===== Page 106 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy,mcMemcpyPeer,mcMemcpyAsync,mcMemcpyPeerAsync
+2.10.3.24 mcError_t mcMemcpyToSymbol (const void * symbol, const void *
+src, size_t sizeBytes, size_t offset __dparm0, mcMemcpyKind kind
+__dparmmcMemcpyDefault)
+将数据复制到设备上的给定符号。
+参数
+insymbol 设备符号地址
+insrc 源内存地址
+insizeBytes 内存复制的大小，以字节为单位
+inoffset 从符号地址开始的偏移量（offset） ，以字节为单位
+inkind 内存复制的方向
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice,mcEr‑
+rorInvalidMemcpyDirection
+将sizeBytes字节从src指向的内存区域复制到符号symbol开头的offset字节指向的内存区域。内存域
+可能不重叠。symbol是驻留在全局或常量内存空间中的变量。建议将mcMemcpyDefault作为kind的
+传递，因为MXMACA支持UVA。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 93
+
+===== Page 107 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy, mcMemcpy2D, mcMemcpy2DToArray, mcMemcpyFromSymbol, mcMemcpyAsync,
+mcMemcpy2DAsync, mcMemcpyToSymbolAsync, mcMemcpyFromSymbolAsync, mcMemcpyH‑
+toD,mcMemcpyDtoD
+2.10.3.25 mcError_t mcMemcpyToSymbolAsync (const void * symbol, const void
+* src, size_t sizeBytes, size_t offset __dparm0, mcMemcpyKind kind
+__dparmmcMemcpyDefault,mcStream_tstream__dparmnullptr)
+将数据异步复制到设备上的给定符号。
+参数
+insymbol 设备符号地址
+insrc 源内存地址
+insizeBytes 内存复制的大小，以字节为单位
+inoffset 从符号地址开始的偏移量（offset） ，以字节为单位
+inkind 内存复制的方向
+instream 流标识符
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidSymbol,mcErrorNoKernelImageForDevice,mcEr‑
+rorInvalidMemcpyDirection
+将sizeBytes字节从src指向的内存区域复制到符号symbol开头的offset字节指向的内存区域。内存域
+可能不重叠。symbol是驻留在全局或常量内存空间中的变量。建议将mcMemcpyDefault作为kind的
+传递，因为MXMACA支持UVA。
+mcMemcpyToSymbolAsync() 相对于主机是异步的，因此调用可能在复制完成之前返回。可以选择
+性地通过传递非零stream参数将复制与流关联。如果流不为零，则复制可能与其他流中的操作重叠。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数在大多数用例中表现出同步行为。
+•此函数使用标准默认流语义。
+•根据mcStreamAddCallback 的指定，不能从回调中调用 MXMACA 函数。在这种情况下，
+mcErrorNotPermitted可以作为诊断返回，但不能保证返回。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 94
+
+===== Page 108 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy, mcMemcpy2D, mcMemcpy2DToArray, mcMemcpyToSymbol, mcMemcpyFromSym‑
+bol, mcMemcpyAsync, mcMemcpy2DAsync, mcMemcpyFromSymbolAsync, mcMemcpyHto‑
+DAsync,mcMemcpyDtoDAsync
+2.10.3.26 mcError_t mcMemcpyWithStream (void * dst, const void * src, size_t sizeBytes,
+mcMemcpyKindkind,mcStream_tstream)
+使用Stream异步地将数据从src复制到dst。
+说明
+如果未固定主机或目标，则将同步执行内存复制。为了获得最佳性能，请使用mcMallocHost来分配异
+步传输的主机内存。
+在HCC上，mcMemcpyWithStream不支持重叠的H2D和D2H副本。对于mcMemcpy，始终由与指
+定流关联的设备执行复制。
+对于多GPU或端对端配置，建议使用附加在src数据物理位于其中的设备上的流。对于最优的端对端复
+制，复制设备必须能够访问src和dst指针（通过调用mcDeviceEnablePeerAccess，将复制代理作为
+当前设备，将src/dest作为peerDevice参数） 。如果不这样做，mcMemcpy仍然可以工作，但会使用
+主机上的暂存缓冲区执行复制。
+参数
+outdst 正复制过来的数据
+insrc 正复制出去的数据
+insizeBytes 数据大小，以字节为单位
+inkind 传输的类型
+instream 要使用的流
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree,mcErrorUnknown
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 95
+
+===== Page 109 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy,mcMemcpy2D,mcMemcpyToSymbol,mcMemcpyFromSymbol,mcMemcpyToSymbo‑
+lAsync,mcMemcpyFromSymbolAsync
+2.11内存设置
+2.11.1模块描述
+本章节介绍MXMACA运行时API的内存设置函数。
+2.11.2函数
+•mcError_t mcMemset (void*dst,intvalue,size_tsizeBytes)
+将设备内存初始化或设置为某个值。
+•mcError_t mcMemsetAsync (void*dst,intvalue,size_tsizeBytes,mcStream_tstream)
+将设备内存初始化或设置为某个值。
+•mcError_t mcMemset2D (void*dst,size_tpitch,intvalue,size_twidth,size_theight)
+用常数值填充dst指向的内存区域。
+•mcError_t mcMemset2DAsync (void*dst,size_tpitch,intvalue,size_twidth,size_theight,mc‑
+Stream_tstream)
+用常数值异步填充dst指向的内存区域。
+•mcError_t mcMemset3D (structmcPitchedPtr pitchedDevPtr, int value, struct mcExtent ex‑
+tent)
+用常量值同步填充pitchedDevPtr指向的内存区域。
+•mcError_t mcMemset3DAsync (structmcPitchedPtr pitchedDevPtr,intvalue,struct mcExtent
+extent,mcStream_tstream)
+用常量值异步填充pitchedDevPtr指向的内存区域。
+•mcError_t mcMemsetD8 (mcDeviceptr_tdstDevice,unsignedcharmValue,size_tmSize)
+初始化设备内存。
+•mcError_t mcMemsetD8Async (mcDeviceptr_tdstDevice,unsignedcharmValue,size_tmSize,
+mcStream_thStream)
+异步初始化设备内存。
+•mcError_t mcMemsetD16 (mcDeviceptr_tdstDevice,unsignedshortmValue,size_tmSize)
+初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 96
+
+===== Page 110 =====
+MXMACA®运行时API参考
+•mcError_t mcMemsetD16Async (mcDeviceptr_t dstDevice, unsigned short mValue, size_t
+mSize,mcStream_thStream)
+异步设置设备内存。
+•mcError_t mcMemsetD32 (mcDeviceptr_tdstDevice,unsignedintmValue,size_tmSize)
+初始化设备内存。
+•mcError_t mcMemsetD32Async (mcDeviceptr_tdstDevice, unsigned int mValue, size_tmSize,
+mcStream_thStream)
+异步初始化设备内存。
+•mcError_t mcMemsetD2D8 (mcDeviceptr_t dstDevice, size_t dstPitch, unsigned char mValue,
+size_tmWidth,size_tmHeight)
+初始化设备内存。
+•mcError_t mcMemsetD2D8Async (mcDeviceptr_t dstDevice, size_t dstPitch, unsigned char
+mValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+•mcError_t mcMemsetD2D16 (mcDeviceptr_tdstDevice,size_tdstPitch,unsignedshortmValue,
+size_tmWidth,size_tmHeight)
+初始化设备内存。
+•mcError_t mcMemsetD2D16Async (mcDeviceptr_t dstDevice, size_t dstPitch, unsigned short
+mValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+•mcError_t mcMemsetD2D32 (mcDeviceptr_t dstDevice, size_t dstPitch, unsigned int mValue,
+size_tmWidth,size_tmHeight)
+初始化设备内存。
+•mcError_t mcMemsetD2D32Async (mcDeviceptr_t dstDevice, size_t dstPitch, unsigned int
+mValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+2.11.3函数介绍
+2.11.3.1 mcError_tmcMemset(void*dst,intvalue,size_tsizeBytes)
+将设备内存初始化或设置为某个值。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 97
+
+===== Page 111 =====
+MXMACA®运行时API参考
+参数
+indst 指向设备内存的指针
+invalue 为指定内存的每个字节设置的值
+insizeBytes 要设置的大小，以字节为单位
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorMemoryAllocation
+用常量字节值value填充dst指向的设备内存区域的第一个sizeBytes字节。
+2.11.3.2 mcError_t mcMemset2D (void * dst, size_t pitch, int value, size_t width, size_t
+height)
+用常数值填充dst指向的内存区域。
+参数
+outdst 指向设备内存的指针
+inpitch 数据大小，以字节为单位
+invalue 要设置的常数值
+inwidth 要设置的宽度
+inheight 要设置的高度
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree
+2.11.3.3 mcError_t mcMemset2DAsync (void * dst, size_t pitch, int value, size_t width,
+size_theight,mcStream_tstream)
+用常数值异步填充dst指向的内存区域。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 98
+
+===== Page 112 =====
+MXMACA®运行时API参考
+参数
+indst 指向设备内存的指针
+inpitch 数据大小，以字节为单位
+invalue 要设置的常数值
+inwidth 要设置的宽度
+inheight 要设置的高度
+instream 要设置的流句柄
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree
+2.11.3.4 mcError_t mcMemset3D (struct mcPitchedPtr pitchedDevPtr, int value, struct
+mcExtentextent)
+用常量值同步填充pitchedDevPtr指向的内存区域。
+参数
+inpitchedDevPtr 要设置的内存区域指针
+invalue 要设置的常数值
+inextent 要设置的拓展域
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree
+2.11.3.5 mcError_t mcMemset3DAsync (struct mcPitchedPtr pitchedDevPtr, int value,
+structmcExtentextent,mcStream_tstream)
+用常量值异步填充pitchedDevPtr指向的内存区域。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 99
+
+===== Page 113 =====
+MXMACA®运行时API参考
+参数
+inpitchedDevPtr 要设置的内存区域指针
+invalue 要设置的常数值
+inextent 要设置的拓展域
+instream 要设置的流句柄
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree
+2.11.3.6 mcError_t mcMemsetAsync (void * dst, int value, size_t sizeBytes, mcStream_t
+stream)
+将设备内存初始化或设置为某个值。
+参数
+outdst 指向设备内存的指针
+invalue 为指定内存的每个字节设置的值
+insizeBytes 要设置的大小，以字节为单位
+instream 流标识符
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorMemoryFree
+用常量字节值value填充dst指向的设备内存区域的第一个sizeBytes字节。 mcMemsetAsync() 相对
+于主机是异步的，因此调用可能在memset完成之前返回。可以选择性地通过传递非零stream参数将
+操作与流关联。如果流不为零，则操作可能与其他流中的操作重叠。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 100
+
+===== Page 114 =====
+MXMACA®运行时API参考
+2.11.3.7 mcError_t mcMemsetD16 (mcDeviceptr_t dstDevice, unsigned short mValue,
+size_tmSize)
+初始化设备内存。
+参数
+indstDevice 目标设备指针
+inmValue 要设置的值
+inmSize 元素的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将nSize16位值的内存范围设置为指定值mValue。dstDevice指针必须是2个字节对齐的。
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async,mcMemsetD8,mcMemsetD8Async,mcMemsetD16Async,mcMemsetD32,
+mcMemsetD32Async,mcMemset
+2.11.3.8 mcError_t mcMemsetD16Async (mcDeviceptr_t dstDevice, unsigned short
+mValue,size_tmSize,mcStream_thStream)
+异步设置设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 101
+
+===== Page 115 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针
+inmValue 要设置的值
+inmSize 元素的数量
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mSize16位值的内存范围设置为指定值mValue。dstDevice指针必须是2个字节对齐的。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD32,
+mcMemsetD32Async,mcMemsetAsync
+2.11.3.9 mcError_tmcMemsetD2D16(mcDeviceptr_tdstDevice,size_tdstPitch,unsigned
+shortmValue,size_tmWidth,size_tmHeight)
+初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 102
+
+===== Page 116 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth16位值的内存范围设置为指定值mValue。Height指定要设置的行数，dstPitch指定每行之
+间的字节数。dstDevice指针和dstPitch偏移量必须是2个字节对齐的。当间距是由 mcMallocPitch()
+传回的时，此函数执行得最快。
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDto‑
+HAsync, mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo,
+mcMemsetD2D8, mcMemsetD2D8Async, mcMemsetD2D16Async, mcMemsetD2D32, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32,mcMemsetD32Async,mcMemset2D
+2.11.3.10 mcError_t mcMemsetD2D16Async (mcDeviceptr_t dstDevice, size_t dstPitch,
+unsignedshortmValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 103
+
+===== Page 117 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth16位值的内存范围设置为指定值mValue。Height指定要设置的行数，dstPitch指定每行之
+间的字节数。dstDevice指针和dstPitch偏移量必须是2个字节对齐的。当间距是由 mcMallocPitch()
+传回的时，此函数执行得最快。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D32, mcMemsetD2D32Async,
+mcMemsetD8,mcMemsetD8Async,mcMemsetD16,mcMemsetD16Async,mcMemsetD32,mcMem‑
+setD32Async,mcMemset2DAsync
+2.11.3.11 mcError_t mcMemsetD2D32 (mcDeviceptr_t dstDevice, size_t dstPitch, un‑
+signedintmValue,size_tmWidth,size_tmHeight)
+初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 104
+
+===== Page 118 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针，必须为4个字节对齐的
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth32位值的二维内存范围设置为指定值mValue。 Height指定要设置的行数， dstPitch指定每行
+之间的字节数。 dstDevice指针和dstPitch偏移量必须是4个字节对齐的。 当间距是由 mcMallocPitch()
+传回的时，此函数执行得最快。
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDto‑
+HAsync, mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo,
+mcMemsetD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32,mcMemsetD32Async,mcMemset2D
+2.11.3.12 mcError_t mcMemsetD2D32Async (mcDeviceptr_t dstDevice, size_t dstPitch,
+unsignedintmValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 105
+
+===== Page 119 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针，必须为4个字节对齐的
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth32位值的二维内存范围设置为指定值mValue。 Height指定要设置的行数， dstPitch指定每行
+之间的字节数。 dstDevice指针和dstPitch偏移量必须是4个字节对齐的。 当间距是由 mcMallocPitch()
+传回的时，此函数执行得最快。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD8,mcMemsetD8Async,mcMemsetD16,mcMemsetD16Async,mcMemsetD32,mcMem‑
+setD32Async,mcMemset2DAsync
+2.11.3.13 mcError_tmcMemsetD2D8(mcDeviceptr_tdstDevice,size_tdstPitch,unsigned
+charmValue,size_tmWidth,size_tmHeight)
+初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 106
+
+===== Page 120 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth8位值的二维内存范围设置为指定值mValue。Height指定要设置的行数，dstPitch指定每
+行之间的字节数。当间距是由 mcMallocPitch() 传回的时，此函数执行得最快。
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDto‑
+HAsync, mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo,
+mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32, mcMem‑
+setD2D32Async, mcMemsetD8, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async,
+mcMemsetD32,mcMemsetD32Async,mcMemset2D
+2.11.3.14 mcError_tmcMemsetD2D8Async(mcDeviceptr_tdstDevice,size_tdstPitch,un‑
+signedcharmValue,size_tmWidth,size_tmHeight,mcStream_thStream)
+异步初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 107
+
+===== Page 121 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针
+indstPitch 指定每行之间的字节数，如果mHeight为1，则未使用
+inmValue 要设置的值
+inmWidth 行的宽度
+inmHeight 行的数量
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mWidth8位值的二维内存范围设置为指定值mValue。Height指定要设置的行数，dstPitch指定每
+行之间的字节数。当间距是由 mcMallocPitch() 传回的时，此函数执行得最快。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32, mcMemsetD2D32Async,
+mcMemsetD8,mcMemsetD8Async,mcMemsetD16,mcMemsetD16Async,mcMemsetD32,mcMem‑
+setD32Async,mcMemset2DAsync
+2.11.3.15 mcError_tmcMemsetD32(mcDeviceptr_tdstDevice,unsignedintmValue,size_t
+mSize)
+初始化设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 108
+
+===== Page 122 =====
+MXMACA®运行时API参考
+参数
+indstDevice 目标设备指针，必须为4个字节对齐的
+inmValue 要设置的值
+inmSize 元素的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将nSize32位值的内存范围设置为指定值mValue。dstDevice指针必须是4个字节对齐的。
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async,mcMemsetD8,mcMemsetD8Async,mcMemsetD16,mcMemsetD16Async,
+mcMemsetD32Async,mcMemset
+2.11.3.16 mcError_tmcMemsetD32Async(mcDeviceptr_tdstDevice,unsignedintmValue,
+size_tmSize,mcStream_thStream)
+异步初始化设备内存。
+参数
+indstDevice 目标设备指针，必须为4个字节对齐的
+inmValue 要设置的值
+inmSize 元素的数量
+inhStream 流标识符
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 109
+
+===== Page 123 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将mSize32位值的内存范围设置为指定值mValue。dstDevice指针必须是4个字节对齐的。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async,mcMemsetD8,mcMemsetD8Async,mcMemsetD16,mcMemsetD16Async,
+mcMemsetD32,mcMemsetAsync
+2.11.3.17 mcError_t mcMemsetD8 (mcDeviceptr_t dstDevice, unsigned char mValue,
+size_tmSize)
+初始化设备内存。
+参数
+indstDevice 目标设备指针
+inmValue 要设置的值
+inmSize 元素的数量
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将nSize8位值的内存范围设置为指定值mValue。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 110
+
+===== Page 124 =====
+MXMACA®运行时API参考
+注解:此函数还可能返回先前异步启动的错误码。
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async, mcMemsetD8Async, mcMemsetD16, mcMemsetD16Async, mcMem‑
+setD32,mcMemsetD32Async,mcMemset
+2.11.3.18 mcError_t mcMemsetD8Async (mcDeviceptr_t dstDevice, unsigned char
+mValue,size_tmSize,mcStream_thStream)
+异步初始化设备内存。
+参数
+indstDevice 目标设备指针
+inmValue 要设置的值
+inmSize 元素的数量
+inhStream 流标识符
+返回值
+mcSuccess, mcErrorDeinitialized, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorInvalidValue
+将nSize8位值的内存范围设置为指定值mValue。
+注解:
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 111
+
+===== Page 125 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemcpy2D, mcMemcpy2DAsync, mcMemcpy2DUnaligned, mcMemcpy3D, mcMem‑
+cpy3DAsync, mcMemcpyDtoD, mcMemcpyDtoDAsync, mcMemcpyDtoH, mcMemcpyDtoHAsync,
+mcMemcpyHtoD, mcMemcpyHtoDAsync, mcMemGetAddressRange, mcMemGetInfo, mcMem‑
+setD2D8, mcMemsetD2D8Async, mcMemsetD2D16, mcMemsetD2D16Async, mcMemsetD2D32,
+mcMemsetD2D32Async, mcMemsetD8, mcMemsetD16, mcMemsetD16Async, mcMemsetD32,
+mcMemsetD32Async,mcMemsetAsync
+2.12模块管理
+2.12.1模块描述
+本章节介绍MXMACAAPI的模块管理函数。
+2.12.2函数
+•mcError_t mcLinkAddData (mcLinkState_t state, mcJitInputType type, void *data, size_t size,
+constchar*name,unsignedintnumOptions,mcJitOption*options,void**optionValues)
+向挂起的链接器调用添加输入。
+•mcError_t mcLinkAddFile (mcLinkState_t state, mcJitInputType type, const char *path, un‑
+signedintnumOptions,mcJitOption*options,void**optionValues)
+向挂起的链接器调用添加文件输入。
+•mcError_t mcLinkComplete (mcLinkState_tstate,void**dataOut,size_t*sizeOut)
+完成挂起的链接器调用。
+•mcError_t mcLinkCreate (unsigned int numOptions, mcJitOption *options, void **optionVal‑
+ues,mcLinkState_t*stateOut)
+创建挂起的JIT链接器调用。
+•mcError_t mcLinkDestroy (mcLinkState_tstate)
+销毁JIT链接器调用的状态。
+•mcError_t mcModuleLoad (mcModule_t*module,constchar*fname)
+将代码对象从文件加载到模块中。
+•mcError_t mcModuleUnload (mcModule_tmodule)
+释放模块。
+•mcError_t mcModuleGetFunction (mcFunction_t *function, mcModule_t module, const char
+*kname)
+如果模块中存在kname函数，将提取该函数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 112
+
+===== Page 126 =====
+MXMACA®运行时API参考
+•mcError_t mcGetFuncBySymbol (mcFunction_t*functionPtr,constvoid*symbolPtr)
+获取指向与入口函数symbolPtr匹配的设备入口函数的指针。
+•mcError_t mcFuncGetAttribute (int*value,mcFunction_attributeattrib,mcFunction_thfunc)
+找出给定函数的特定属性。
+•mcError_t mcFuncGetModule (mcModule_t*module,mcFunction_tf)
+返回模块句柄。
+•mcError_t mcModuleLoadData (mcModule_t*module,constvoid*image)
+从驻留在主机内存中的代码对象构建模块。镜像（image）是指向该位置的指针。
+•mcError_t mcModuleLoadDataEx (mcModule_t *module, const void *image, unsigned int nu‑
+mOptions,mcJitOption*options,void**optionValues)
+从驻留在主机内存中的代码对象构建模块。镜像（image）是指向该位置的指针。未使用选项。调用
+mcDrvModuleLoadData。
+•mcError_t mcModuleLoadFatBinary (mcModule_t*module,constvoid*fatbin)
+从驻留在主机内存中的fatbin构建模块。fatbin是指向那个位置的指针。
+•mcError_t mcModuleGetGlobal (mcDeviceptr_t*dptr, size_t*bytes, mcModule_thmod, const
+char*name)
+从模块返回全局指针。
+2.12.3函数介绍
+2.12.3.1 mcError_t mcFuncGetAttribute (int * value, mcFunction_attribute attrib, mc‑
+Function_thfunc)
+找出给定函数的特定属性。
+参数
+outvalue给定函数的特定属性值
+inattrib待查询的函数特定属性
+inhfunc待查询的函数
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 113
+
+===== Page 127 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidDeviceFunction
+在*pi中返回hfunc给定的内核属性attrib的整数值。支持的属性如下：
+•MC_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK: 每个块的最大线程数，超过该线程数，函数
+的启动将失败。此属性根据用户设定的launch_bounds返回maxThreadsPerBlock的值；若未设定，
+则默认返回512，以优化当前设备性能。但需注意，硬件支持的最大值为1024。
+•MC_FUNC_ATTRIBUTE_SHARED_SIZE_BYTES:此函数所需的每个块静态分配的共享内存的大小，以
+字节为单位。不包括用户在运行时请求的动态分配的共享内存。
+•MC_FUNC_ATTRIBUTE_CONST_SIZE_BYTES:此函数所需的用户分配的常量内存的大小，以字节为
+单位。
+•MC_FUNC_ATTRIBUTE_LOCAL_SIZE_BYTES:此函数每个线程使用的本地内存的大小，以字节为单
+位） 。
+•MC_FUNC_ATTRIBUTE_NUM_REGS:此函数每个线程使用的寄存器数。
+•MC_FUNC_ATTRIBUTE_BINARY_VERSION:为其编译函数的二进制架构版本。此值为：二进制主版
+本*10+二进制次版本，因此二进制1.3函数将返回值13。请注意，对于没有正确编码的二进制架构
+版本的遗留输出，将返回值10。
+•MC_FUNC_CACHE_MODE_CA:用于指示是否已使用用户指定的选项“‑Xptxas–dlcm=ca”集编译函
+数的属性。
+•MC_FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES: 动态分配的共享内存的最大大小，
+以字节为单位。
+•MC_FUNC_ATTRIBUTE_PREFERRED_SHARED_MEMORY_CARVEOUT:首选共享内存，L1缓存拆分
+率，占总共享内存的百分比。
+2.12.3.2 mcError_tmcFuncGetModule(mcModule_t*module,mcFunction_tf)
+返回模块句柄。
+参数
+outmodule 返回的模块句柄
+inf 用于检索模块的函数
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 114
+
+===== Page 128 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInvalidResourceHandle,mcErrorSymbolNotFound
+在*module中返回函数hfunc所在的模块的句柄。模块的生命周期与加载它的上下文的生命周期相对
+应，或者直到显式卸载模块为止。MXMACA管理加载到主*context中的自己的模块。如果此API返回的
+句柄引用MXMACA加载的模块，则对该模块调用 mcModuleUnload() 将导致未定义的行为。
+2.12.3.3 mcError_t mcGetFuncBySymbol (mcFunction_t * functionPtr, const void * sym‑
+bolPtr)
+获取指向与入口函数symbolPtr匹配的设备入口函数的指针。
+参数
+functionPtr 返回设备入口函数
+symbolPtr 指向要搜索的设备入口函数的指针
+返回值
+#mcSuccess，mcErrorInvalidValue
+在functionPtr中返回符号symbolPtr对应的设备入口函数。
+2.12.3.4 mcError_t mcLinkAddData (mcLinkState_t state, mcJitInputType type, void *
+data,size_tsize,constchar*name,unsignedintnumOptions,mcJitOption*op‑
+tions,void**optionValues)
+向挂起的链接器调用添加输入。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 115
+
+===== Page 129 =====
+MXMACA®运行时API参考
+参数
+outstate 挂起的链接器操作
+intype 输入数据的类型
+indata 挂起的链接器操作
+insize 输入数据的类型
+inname 挂起的链接器操作
+innumOptions 选项的大小
+inoptions 要创建的选项仅适用于此输入
+inoptionValues 选项值数组，每个值强制转换为void*
+返回值
+mcSuccess, mcErrorInvalidHandle, mcErrorInvalidValue, #mcErrorInvalidImage, #mcErrorOut‑
+OfMemory,#mcErrorNoBinaryForGpu
+数据的所有权由调用者保留。此调用返回后，不会保留对任何输入的引用。
+2.12.3.5 mcError_tmcLinkAddFile(mcLinkState_tstate,mcJitInputTypetype,constchar
+*path,unsignedintnumOptions,mcJitOption*options,void**optionValues)
+向挂起的链接器调用添加文件输入。
+参数
+outstate 挂起的链接器操作
+intype 输入数据的类型
+inpath 输入文件的路径
+innumOptions 选项的大小
+inoptions 要创建的选项仅适用于此输入
+inoptionValues 选项值数组，每个值强制转换为void*
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 116
+
+===== Page 130 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorInvalidHandle, mcErrorInvalidValue, #mcErrorInvalidImage, #mcErrorOut‑
+OfMemory,#mcErrorNoBinaryForGpu
+数据的所有权由调用者保留。此调用返回后，不会保留对任何输入的引用。此方法相当于对文件的内容
+调用mcLinkAddData。
+2.12.3.6 mcError_t mcLinkComplete (mcLinkState_t state, void ** dataOut, size_t * size‑
+Out)
+完成挂起的链接器调用。
+参数
+instate 挂起的链接器调用
+outdataOut 输入数据的类型
+outsizeOut 输入文件的路径
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorOutOfMemory
+完成挂起的链接器操作，并返回链接设备代码的数据镜像，可与mcModuleLoadData一起使用。数据
+由state所有，因此应在通过mcLinkDestroy销毁状态之前加载数据。此调用不销毁状态。
+2.12.3.7 mcError_t mcLinkCreate (unsigned int numOptions, mcJitOption * options, void
+**optionValues,mcLinkState_t*stateOut)
+创建挂起的JIT链接器调用。
+参数
+innumOptions 选项数组的大小
+inoptions 链接器和编译器选项的数组
+inoptionValues 选项值数组，每个值强制转换为void*
+outstateOut 成功后，它将包含一个mcLinkState_t来指定并完成此操作
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 117
+
+===== Page 131 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,#mcErrorOutOfMemory,mcErrorJitCompilerNotFound
+如果调用成功，则调用者拥有返回的mcLinkState_t，该mcLinkState_t最终应使用mcLinkDestroy销
+毁。设备代码机器规格（32或64位）将与调用应用相匹配。
+如果使用输出选项，optionValues必须在mcLinkState_t的生命周期内保持有效。此调用返回后，将不
+保留对输入的其他引用。
+2.12.3.8 mcError_tmcLinkDestroy(mcLinkState_tstate)
+销毁JIT链接器调用的状态。
+参数
+instate链接器调用的状态对象
+返回值
+mcSuccess,mcErrorInvalidValue
+2.12.3.9 mcError_t mcModuleGetFunction (mcFunction_t * function, mcModule_t mod‑
+ule,constchar*kname)
+如果模块中存在kname函数，将提取该函数。
+参数
+outfunction 返回的函数句柄
+inmodule 从中检索函数的模块
+inkname 要检索的函数的名称
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 118
+
+===== Page 132 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotFound,mcErrorInvalidDevice
+在 *function 中返回模块中名称为 name 的函数的句柄。如果不存在该名称的函数， mcModuleGet‑
+Function() 返回mcErrorNotFound。
+2.12.3.10 mcError_t mcModuleGetGlobal (mcDeviceptr_t * dptr, size_t * bytes, mcMod‑
+ule_thmod,constchar*name)
+从模块返回全局指针。
+参数
+outdptr 返回的全局设备指针
+inbytes 返回的全局大小，以字节为单位
+inhmod 从中检索全局的模块
+inname 要检索的全局的名称
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotFound,mcErrorInvalidDevice
+在*iadptr和*字bytes中返回位于模块hmod中、名称为name的全局的基址指针和大小。如果不存在
+该名称的变量， mcModuleGetFunction() 返回mcErrorNotFound。参数dptr和bytes都是可选的。
+如果其中一个为NULL，则会忽略它。
+2.12.3.11 mcError_tmcModuleLoad(mcModule_t*module,constchar*fname)
+将代码对象从文件加载到模块中。
+参数
+infname 要加载的模块的文件名
+outmodule 返回的模块
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 119
+
+===== Page 133 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorDuplicateLoadModule, mcErrorFileNotFound, mcError‑
+InvalidKernelFile,#mcErrorNoBinaryForGpu
+获取文件名fname并将相应的模块模module加载到当前上下文中。MC驱动API不试图延迟分配模块
+所需的资源；如果无法分配模块所需的函数和数据（常量和全局）的内存，则mcModuleLoad将失败。
+该文件应该是mxcc输出的out文件或mcfb文件。
+2.12.3.12 mcError_tmcModuleLoadData(mcModule_t*module,constvoid*image)
+从驻留在主机内存中的代码对象构建模块。镜像（image）是指向该位置的指针。
+参数
+outmodule 返回的模块
+inimage 要加载的模块数据
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorAlreadyMapped, mcErrorDuplicateLoadModule, mcEr‑
+rorFileNotFound,mcErrorInvalidKernelFile,#mcErrorNoBinaryForGpu
+获取指针image并将相应的模块模module加载到当前上下文中。指针可以通过映射out或mcfb文件、
+将out或mcfb文件作为以 \0结尾的文本字符串传递、或者将out或mcfb对象合并到可执行资源中并
+使用诸如WindowsFindResource()之类的操作系统调用来获得指针。
+2.12.3.13 mcError_tmcModuleLoadDataEx(mcModule_t*module,constvoid*image,un‑
+signedintnumOptions,mcJitOption*options,void**optionValues)
+从驻留在主机内存中的代码对象构建模块。图像是指向该位置的指针。未使用选项。调用mcDrvMod‑
+uleLoadData。
+参数
+outmodule 返回的模块
+inimage 要加载的模块数据
+innumOptions 选项的尺寸
+inoptions JIT
+inoption JIT的值
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 120
+
+===== Page 134 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorAlreadyMapped, mcErrorDuplicateLoadModule, mcEr‑
+rorFileNotFound,mcErrorInvalidKernelFile,#mcErrorNoBinaryForGpu
+获取指针image并将相应的模块模module加载到当前上下文中。指针可以通过映射out或mcfb文件、
+将out或mcfb文件作为以 \0结尾的文本字符串传递、或者将out或mcfb对象合并到可执行资源中并
+使用诸如WindowsFindResource()之类的操作系统调用来获得指针。选项作为数组通过options传递，
+任何相应的参数都以optionValues形式传递。使用numOptions提供选项总数。使用optionValues返
+回输出。
+2.12.3.14 mcError_tmcModuleLoadFatBinary(mcModule_t*module,constvoid*fatbin)
+从驻留在主机内存中的fatbin构建模块。fatbin是指向那个位置的指针。
+参数
+outmodule 返回的模块
+infatbin 要加载的胖二进制（fatbinary）
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorAlreadyMapped, mcErrorDuplicateLoadModule, mcEr‑
+rorFileNotFound,mcErrorInvalidKernelFile,#mcErrorNoBinaryForGpu
+获取指针fatbin并将相应的模块模module加载到当前上下文中。指针表示一个胖二进制对象，它是不
+同输出文件的集合，所有文件都表示相同的设备代码，但针对不同的架构进行了编译和优化。
+2.12.3.15 mcError_tmcModuleUnload(mcModule_tmodule)
+释放模块。
+参数
+inmodule 要卸载的模块
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 121
+
+===== Page 135 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorNotFound
+从当前上下文中卸载模块。
+注解:模块被释放，与之相关的代码对象被销毁。
+2.13虚拟内存管理
+2.13.1模块描述
+本章节介绍MXMACA运行时API的虚拟内存管理函数。
+2.13.2函数
+•mcError_t mcMemAddressReserve (mcDeviceptr_t*ptr,size_tsize,size_talignment,mcDevi‑
+ceptr_taddr,unsignedlonglongflags)
+分配虚拟地址范围预留。
+•mcError_t mcMemAddressFree (mcDeviceptr_tptr,size_tsize)
+释放虚拟地址范围。
+•mcError_t mcMemCreate (mcMemGenericAllocationHandle *handle, size_t size, const
+mcMemAllocationProp *prop,unsignedlonglongflags)
+创建一个MXMACA内存句柄，表示由给定属性描述的给定大小的内存分配。
+•mcError_t mcMemRelease (mcMemGenericAllocationHandlehandle)
+释放一个内存句柄，表示先前通过mcMemCreate分配的内存分配。
+•mcError_t mcMemMap (mcDeviceptr_tptr, size_tsize, size_toffset, mcMemGenericAllocation‑
+Handlehandle,unsignedlonglongflags)
+将分配句柄映射到预留的虚拟地址范围。
+•mcError_t mcMemUnmap (mcDeviceptr_tptr,size_tsize)
+取消映射给定地址范围的后备内存。
+•mcError_t mcMemSetAccess (mcDeviceptr_t ptr, size_t size, const struct mcMemAccessDesc
+*desc,size_tcount)
+为给定虚拟地址范围的desc中指定的每个位置设置访问标志。
+•mcError_t mcMemGetAccess (unsigned long long *flags, const struct mcMemLocation *loca‑
+tion,mcDeviceptr_tptr)
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 122
+
+===== Page 136 =====
+MXMACA®运行时API参考
+获取为给定位置和ptr设置的访问标志。
+•mcError_t mcMemGetAllocationGranularity (size_t *granularity, const mcMemAllocation‑
+Prop*prop,mcMemAllocationGranularity_flagsoption)
+计算最小粒度或推荐粒度。
+•mcError_t mcMemGetAllocationPropertiesFromHandle (mcMemAllocationProp *prop,
+mcMemGenericAllocationHandlehandle)
+检索定义此句柄属性的属性结构的内容。
+•mcError_t mcMemRetainAllocationHandle (mcMemGenericAllocationHandle *handle, void
+*addr)
+给定一个地址，返回后备内存分配的分配句柄。
+•mcError_t mcMemImportFromShareableHandle (mcMemGenericAllocationHandle *handle,
+void*shareableHandle,enummcMemAllocationHandleTypeshHandleType)
+从请求的可共享句柄类型导入分配。
+•mcError_t mcMemExportToShareableHandle (void*shareableHandle,mcMemGenericAlloca‑
+tionHandlehandle,enummcMemAllocationHandleTypehandleType,unsignedlonglongflags)
+将分配导出到请求的可共享句柄类型。
+2.13.3函数介绍
+2.13.3.1 mcError_tmcMemAddressFree(mcDeviceptr_tptr,size_tsize)
+释放虚拟地址范围。
+参数
+inptr要释放的虚拟地址范围的起始地址
+insize要释放的预留虚拟地址范围的大小
+2.13.3.2 mcError_t mcMemAddressReserve (mcDeviceptr_t * ptr, size_t size, size_t align‑
+ment,mcDeviceptr_taddr,unsignedlonglongflags)
+分配虚拟地址范围预留。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 123
+
+===== Page 137 =====
+MXMACA®运行时API参考
+参数
+outptr 指向已分配虚拟地址范围起始位置的结果指针
+insize 请求的预留虚拟地址范围的大小
+inalignment 请求的预留虚拟地址范围的对齐
+inaddr 请求的固定起始地址范围
+inflags 当前未使用，目前必须为0
+2.13.3.3 mcError_t mcMemCreate (mcMemGenericAllocationHandle * handle, size_t size,
+constmcMemAllocationProp*prop,unsignedlonglongflags)
+创建一个MXMACA内存句柄，表示由给定属性描述的给定大小的内存分配。
+参数
+outhandle 返回的句柄的值。此分配的所有操作都将使用此句柄执行。
+insize 请求的分配的大小
+inprop 要创建的分配的属性
+inflags 供将来使用的标志，目前必须为0
+2.13.3.4 mcError_t mcMemExportToShareableHandle (void * shareableHandle, mcMem‑
+GenericAllocationHandle handle, enum mcMemAllocationHandleType handle‑
+Type,unsignedlonglongflags)
+将分配导出到请求的可共享句柄类型。
+参数
+outshareableHandle 指向存储请求句柄类型的位置的指针
+inhandle 用于内存分配的MXMACA句柄
+inhandleType 请求的可共享句柄的类型，定义可共享句柄输出参数的类型和大小
+inflags 预留，目前必须为0
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 124
+
+===== Page 138 =====
+MXMACA®运行时API参考
+2.13.3.5 mcError_tmcMemGetAccess(unsigned long long * flags, conststructmcMemLo‑
+cation*location,mcDeviceptr_tptr)
+获取为给定位置和ptr设置的访问标志。
+参数
+outflags 为此位置设置的标志
+inlocation 检查标志的位置
+inptr 检查访问标志的地址
+2.13.3.6 mcError_t mcMemGetAllocationGranularity (size_t * granularity, const
+mcMemAllocationProp*prop,mcMemAllocationGranularity_flagsoption)
+计算最小粒度或推荐粒度。
+参数
+outgranularity 返回的粒度
+inprop 要确定其粒度的属性
+inoption 确定要返回的粒度
+2.13.3.7 mcError_tmcMemGetAllocationPropertiesFromHandle(mcMemAllocationProp*
+prop,mcMemGenericAllocationHandlehandle)
+检索定义此句柄属性的属性结构的内容。
+参数
+outprop 指向将保存有此句柄相关信息的属性结构的指针
+inhandle 要对其执行查询的句柄
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 125
+
+===== Page 139 =====
+MXMACA®运行时API参考
+2.13.3.8 mcError_t mcMemImportFromShareableHandle (mcMemGenericAllocationHan‑
+dle*handle,void*shareableHandle,enummcMemAllocationHandleTypeshHan‑
+dleType)
+从请求的可共享句柄类型导入分配。
+参数
+inhandle 用于内存分配的MXMACA内存句柄
+outshareableHandle 表示要导入的内存分配的可共享句柄
+inshHandleType 导出句柄mcMemAllocationHandleType的句柄类型
+2.13.3.9 mcError_t mcMemMap (mcDeviceptr_t ptr, size_t size, size_t offset, mcMem‑
+GenericAllocationHandlehandle,unsignedlonglongflags)
+将分配句柄映射到预留的虚拟地址范围。
+参数
+outptr 要映射内存的地址
+insize 内存映射的大小
+inoffset 要从中开始映射的句柄表示的内存的偏移，当前必须为0
+inhandle 可共享内存的句柄
+inflags 供将来使用的标志，目前必须为0
+2.13.3.10 mcError_tmcMemRelease(mcMemGenericAllocationHandlehandle)
+释放一个内存句柄，表示先前通过mcMemCreate分配的内存分配。
+参数
+outhandle 之前由mcMemCreate返回的句柄的值
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 126
+
+===== Page 140 =====
+MXMACA®运行时API参考
+2.13.3.11 mcError_t mcMemRetainAllocationHandle (mcMemGenericAllocationHandle *
+handle,void*addr)
+给定一个地址，返回后备内存分配的分配句柄。
+参数
+outhandle 用于后备内存分配的MXMACA内存句柄
+inaddr 要查询的、先前已映射的内存地址
+2.13.3.12 mcError_t mcMemSetAccess (mcDeviceptr_t ptr, size_t size, const struct
+mcMemAccessDesc*desc,size_tcount)
+为给定虚拟地址范围的desc中指定的每个位置设置访问标志。
+参数
+inptr 虚拟地址范围的起始地址
+insize 虚拟地址范围的长度
+indesc mcMemAccessDesc 数组的指针，用于描述如何更改每个指定位置的映射
+incount 描述中的mcMemAccessDesc数量
+2.13.3.13 mcError_tmcMemUnmap(mcDeviceptr_tptr,size_tsize)
+取消映射给定地址范围的后备内存。
+参数
+inptr要取消映射的虚拟地址范围的起始地址
+insize要取消映射的虚拟地址范围的大小
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 127
+
+===== Page 141 =====
+MXMACA®运行时API参考
+2.14流序内存分配器
+2.14.1模块描述
+本章节介绍MXMACA运行时API的流序内存分配器函数。
+2.14.2函数
+•mcError_t mcFreeAsync (void*devPtr,mcStream_thStream)
+使用流序语义释放内存。
+•mcError_t mcMallocAsync (void**devPtr,size_tsize,mcStream_thStream)
+使用流序语义分配内存。
+•mcError_t mcMallocFromPoolAsync (void **ptr, size_t size, mcMemPool_t memPool, mc‑
+Stream_tstream)
+从具有流序语义的指定池中分配内存。
+•mcError_t mcMemAllocAsync (mcDeviceptr_t*dptr,size_tbytesize,mcStream_thStream)
+使用流序语义分配内存。
+•mcError_t mcMemAllocFromPoolAsync (mcDeviceptr_t *dptr, size_t bytesize, mcMemPool_t
+pool,mcStream_thStream)
+从具有流序语义的指定池中分配内存。
+•mcError_t mcMemFreeAsync (mcDeviceptr_tdptr,mcStream_thStream)
+使用流序语义释放内存。
+•mcError_t mcMemPoolCreate (mcMemPool_t *memPool, const struct mcMemPoolProps
+*poolProps)
+创建内存池。
+•mcError_t mcMemPoolDestroy (mcMemPool_tmemPool)
+销毁指定的内存池。
+•mcError_t mcMemPoolExportPointer (struct mcMemPoolPtrExportData *exportData, void
+*ptr)
+导出数据以在进程之间共享内存池分配。
+•mcError_t mcMemPoolExportToShareableHandle (void*sharedHandle,mcMemPool_tmem‑
+Pool,enummcMemAllocationHandleTypehandleType,unsignedintflags)
+将内存池导出为请求的句柄类型。
+•mcError_t mcMemPoolGetAccess (enummcMemAccessFlags*flags, mcMemPool_tmemPool,
+structmcMemLocation *location)
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 128
+
+===== Page 142 =====
+MXMACA®运行时API参考
+从设备返回内存池的可访问性。
+•mcError_t mcMemPoolGetAttribute (mcMemPool_t memPool, enum mcMemPoolAttr attr,
+void*value)
+获取内存池的属性。
+•mcError_t mcMemPoolImportFromShareableHandle (mcMemPool_t *memPool, void
+*sharedHandle,enummcMemAllocationHandleTypehandleType,unsignedintflags)
+从共享句柄导入内存池。
+•mcError_t mcMemPoolImportPointer (void **ptr, mcMemPool_t memPool, struct mcMem‑
+PoolPtrExportData *exportData)
+从另一个进程导入内存池分配。
+•mcError_t mcMemPoolSetAccess (mcMemPool_t memPool, const struct mcMemAccessDesc
+*descList,size_tcount)
+控制设备之间池的可见性。
+•mcError_t mcMemPoolSetAttribute (mcMemPool_t memPool, enum mcMemPoolAttr attr,
+void*value)
+设置内存池的属性。
+•mcError_t mcMemPoolTrimTo (mcMemPool_tmemPool,size_tminBytesToKeep)
+尝试将内存释放回操作系统。
+2.14.3函数介绍
+2.14.3.1 mcError_tmcFreeAsync(void*devPtr,mcStream_thStream)
+使用流序语义释放内存。
+参数
+indevPtr 设备指针
+inhStream 建立流排序承诺的流
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 129
+
+===== Page 143 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotSupported
+在hStream中插入一个空闲操作。流执行到空闲操作后，不得访问分配。此API返回后，从GPU上启
+动的任意后续工作访问内存或查询其指针属性将导致未定义的行为。
+注解:
+•在流捕获过程中，此函数会创建一个空闲节点，因此必须传递图形分配的地址。
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+•根据mcStreamAddCallback的指定，不能从回调中调用MXMACA函数。在这种情况下，mcEr‑
+rorNotPermitted可以作为诊断返回，但不能保证返回。
+另请参阅
+mcMemFreeAsync,mcMallocAsync
+2.14.3.2 mcError_tmcMallocAsync(void**devPtr,size_tsize,mcStream_thStream)
+使用流序语义分配内存。
+参数
+indevPtr 返回的设备指针
+insize 要分配的字节数
+inhStream 建立流排序契约的流和要从中分配的内存池
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotSupported
+在hStream中入一个分配操作。指向已分配内存的指针会立即在*devPtr中返回。在分配操作完成之
+前，不得访问分配。分配来自与流设备关联的内存池。
+注解:
+•设备的默认内存池包含该设备的设备内存。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 130
+
+===== Page 144 =====
+MXMACA®运行时API参考
+•基本流排序允许将来提交到同一个流中的工作使用分配。可使用流查询、流同步和MXMACA事件
+确保在单独流中提交的工作运行之前完成分配操作。
+•在流捕获过程中，此函数会创建分一个分配节点。在这种情况下，分配由图形而不是内存池所有。
+使用内存池的属性设置节点的创建参数。
+•此函数还可能返回先前异步启动的错误码。
+•此函数使用标准默认流语义。
+•根据mcStreamAddCallback的指定，不能从回调中调用MXMACA函数。在这种情况下，mcEr‑
+rorNotPermitted可以作为诊断返回，但不能保证返回。
+另请参阅
+mcMemAllocAsync, mcMallocAsync(C++ API), mcMallocFromPoolAsync, mcFreeAsync, mcDe‑
+viceSetMemPool, mcDeviceGetDefaultMemPool, mcDeviceGetMemPool, mcMemPoolSetAccess,
+mcMemPoolSetAttribute,mcMemPoolGetAttribute
+2.14.3.3 mcError_tmcMallocFromPoolAsync(void**ptr,size_tsize,mcMemPool_tmem‑
+Pool,mcStream_tstream)
+从具有流序语义的指定池中分配内存。
+参数
+inptr 返回的设备指针
+insize 要分配的字节数
+inmemPool 要从中分配的内存池
+instream 建立流顺序承诺的流
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotSupported
+在stream中入一个分配操作。指向已分配内存的指针会立即在*ptr中返回。在分配操作完成之前，不
+得访问分配。分配来自指定的内存池。
+基本流排序允许将来提交到同一个流中的工作使用分配。可使用流查询、流同步和MXMACA事件确保在
+单独流中提交的工作运行之前完成分配操作。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 131
+
+===== Page 145 =====
+MXMACA®运行时API参考
+注解:
+•指定的内存池可能来自不同于指定stream的设备。
+•在流捕获过程中，此函数会创建分一个分配节点。在这种情况下，分配由图形而不是内存池所有。
+使用内存池的属性设置节点的创建参数。
+另请参阅
+mcMemAllocFromPoolAsync, mcMallocAsync(C++ API), mcMallocAsync, mcFreeAsync, mcDe‑
+viceGetDefaultMemPool,mcMemPoolCreate,mcMemPoolSetAccess,mcMemPoolSetAttribute
+2.14.3.4 mcError_tmcMemAllocAsync(mcDeviceptr_t*dptr,size_tbytesize,mcStream_t
+hStream)
+使用流序语义分配内存。
+参数
+indptr 返回的设备指针
+inbytesize 要分配的字节数
+inhStream 建立流排序契约的流和要从中分配的内存池
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorNotSupported,mcErrorMemoryAllocation
+在hStream中入一个分配操作。指向已分配内存的指针会立即在*dptr中返回。在分配操作完成之前，
+不得访问分配。分配来自流设备的当前内存池。
+注解:
+•设备的默认内存池包含该设备的设备内存。
+•基本流排序允许将来提交到同一个流中的工作使用分配。可使用流查询、流同步和MXMACA事件
+确保在单独流中提交的工作运行之前完成分配操作。
+•在流捕获过程中，此函数会创建分一个分配节点。在这种情况下，分配由图形而不是内存池所有。
+使用内存池的属性设置节点的创建参数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 132
+
+===== Page 146 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemAllocFromPoolAsync, mcMemFreeAsync, mcDeviceSetMemPool, mcDeviceGetDefault‑
+MemPool, mcDeviceGetMemPool, mcMemPoolCreate, mcMemPoolSetAccess, mcMemPoolSetAt‑
+tribute
+2.14.3.5 mcError_t mcMemAllocFromPoolAsync (mcDeviceptr_t * dptr, size_t bytesize,
+mcMemPool_tpool,mcStream_thStream)
+从具有流序语义的指定池中分配内存。
+参数
+indptr 返回的设备指针
+inbytesize 要分配的字节数
+inpool 要从中分配的内存池
+inhStream 建立流顺序承诺的流
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorNotSupported,mcErrorMemoryAllocation
+在hStream中入一个分配操作。指向已分配内存的指针会立即在*dptr中返回。在分配操作完成之前，
+不得访问分配。分配来自指定的内存池。
+基本流排序允许将来提交到同一个流中的工作使用分配。可使用流查询、流同步和MXMACA事件确保在
+单独流中提交的工作运行之前完成分配操作。
+注解:
+•指定的内存池可能来自不同于指定hStream的设备。
+•在流捕获过程中，此函数会创建分一个分配节点。在这种情况下，分配由图形而不是内存池所有。
+使用内存池的属性设置节点的创建参数。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 133
+
+===== Page 147 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemAllocAsync, mcMemFreeAsync, mcDeviceGetDefaultMemPool, mcDeviceGetMemPool,
+mcMemPoolCreate,mcMemPoolSetAccess,mcMemPoolSetAttribute
+2.14.3.6 mcError_tmcMemFreeAsync(mcDeviceptr_tdptr,mcStream_thStream)
+使用流序语义释放内存。
+参数
+indptr 要释放的内存指针
+inhStream 建立流排序契约的流
+返回值
+mcSuccess, mcErrorInvalidValue, mcErrorInitializationError, mcErrorDeviceUninitialized, mcEr‑
+rorNotSupported
+在hStream中插入一个空闲操作。流执行到空闲操作后，不得访问分配。此API返回后，从GPU上启
+动的任意后续工作访问内存或查询其指针属性将导致未定义的行为。
+注解:在流捕获过程中，此函数会创建一个空闲节点，因此必须传递图形分配的地址。
+2.14.3.7 mcError_t mcMemPoolCreate (mcMemPool_t * memPool, const struct mcMem‑
+PoolProps*poolProps)
+创建内存池。
+参数
+outmemPool 内存池句柄
+inpoolProps 内存池的属性
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 134
+
+===== Page 148 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotSupported
+创建一个 MXMACA 内存池，并在 memPool 中返回句柄。poolProps确定池的属性，例如后备设备和
+IPC功能。
+默认情况下，可以从分配内存池的设备访问其内存。
+注解:指定mcMemHandleTypeNone会创建一个不支持IPC的内存池。
+另请参阅
+mcMemPoolCreate, mcDeviceSetMemPool, mcMallocFromPoolAsync, mcMemPoolExport‑
+ToShareableHandle,mcDeviceGetDefaultMemPool,mcDeviceGetMemPool
+2.14.3.8 mcError_tmcMemPoolDestroy(mcMemPool_tmemPool)
+销毁指定的内存池。
+参数
+inmemPool 内存池句柄
+返回值
+mcSuccess,mcErrorInvalidValue
+如果在调用 mcMemPoolDestroy 时，从该池获得的指针尚未释放，或者该池有尚未完成的释放操作，
+则该函数将立即返回，并且一旦没有未完成的分配，与该池关联的资源将自动释放。
+销毁设备的当前内存池会将该设备的默认内存池设置为该设备的当前内存池。
+注解:无法销毁设备的默认内存池。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 135
+
+===== Page 149 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemPoolDestroy, mcFreeAsync, mcDeviceSetMemPool, mcDeviceGetDefaultMemPool, mcDe‑
+viceGetMemPool,mcMemPoolCreate
+2.14.3.9 mcError_tmcMemPoolExportPointer(structmcMemPoolPtrExportData*export‑
+Data,void*ptr)
+导出数据以在进程之间共享内存池分配。
+参数
+outexportData 返回的导出数据
+inptr 指向正在导出的内存的指针
+返回值
+mcSuccess,mcErrorInvalidValue
+从已共享内存池构造为了共享特定分配的 exportData。接收方进程可以使用 mcMemPoolImport‑
+Pointer API导入分配。数据不是句柄，可以通过任意IPC机制共享。
+另请参阅
+mcMemPoolExportPointer, mcMemPoolExportToShareableHandle, mcMemPoolImport‑
+FromShareableHandle,mcMemPoolImportPointer
+2.14.3.10 mcError_t mcMemPoolExportToShareableHandle (void * sharedHandle,
+mcMemPool_t memPool, enum mcMemAllocationHandleType handleType,
+unsignedintflags)
+将内存池导出为请求的句柄类型。
+参数
+outsharedHandle 指向存储请求句柄的位置的指针
+inmemPool 要导出的内存池
+inhandleType 要创建的句柄的类型
+inflags 必须为0
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 136
+
+===== Page 150 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+给定一个支持 IPC 的内存池，创建一个操作系统句柄，以便与另一个进程共享该池。接收方进程
+可以使用 mcMemPoolImportFromShareableHandle 将可共享句柄转换为内存池。然后可以与
+mcMemPoolExportPointer 和mcMemPoolImportPointer API共享各个指针。可共享句柄是什么
+以及如何传输的实现由请求的句柄类型定义。
+注解:要创建一个支持 IPC 的内存池，请使用 mcDrvMemAllocationHandleType_t 而不是
+mcMemHandleTypeNone创建内存池。
+另请参阅
+mcMemPoolExportToShareableHandle, mcMemPoolImportFromShareableHandle, mcMemPool‑
+ExportPointer,mcMemPoolImportPointer
+2.14.3.11 mcError_t mcMemPoolGetAccess (enum mcMemAccessFlags * flags, mcMem‑
+Pool_tmemPool,structmcMemLocation*location)
+从设备返回内存池的可访问性。
+参数
+outflags 指定位置内存池的可访问性
+inmemPool 正在查询的内存池
+inlocation 访问内存的位置。
+从指定位置返回池内存的可访问性
+另请参阅
+mcMemPoolGetAccess,mcMemPoolSetAccess
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 137
+
+===== Page 151 =====
+MXMACA®运行时API参考
+2.14.3.12 mcError_t mcMemPoolGetAttribute (mcMemPool_t memPool, enum mcMem‑
+PoolAttrattr,void*value)
+获取内存池的属性。
+参数
+inmemPool 要获取属性的内存池
+inattr 要获取的属性
+invalue 检索值
+返回值
+mcSuccess,mcErrorInvalidValue
+另请参阅
+mcMemPoolGetAttribute, mcMallocAsync, mcFreeAsync, mcDeviceGetDefaultMemPool, mcDe‑
+viceGetMemPool,mcMemPoolCreate
+2.14.3.13 mcError_t mcMemPoolImportFromShareableHandle (mcMemPool_t * mem‑
+Pool,void*sharedHandle,enummcMemAllocationHandleTypehandleType,un‑
+signedintflags)
+importsamemorypoolfromasharedhandle.
+参数
+outmemPool 返回的内存池
+insharedHandle 要打开的内存池的操作系统句柄
+inhandleType 要导入的句柄类型
+inflags 必须为0
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 138
+
+===== Page 152 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+可以使用 mcMemPoolImportPointer 从导入的池中导入特定的分配。
+注解:导入的内存池不支持创建新的分配。 因此， 导入的内存池可能不会在 mcDeviceSetMemPool
+或mcMallocFromPoolAsync 调用中使用。
+另请参阅
+mcMemPoolImportFromShareableHandle, mcMemPoolExportToShareableHandle, mcMemPool‑
+ExportPointer,mcMemPoolImportPointer
+2.14.3.14 mcError_t mcMemPoolImportPointer (void ** ptr, mcMemPool_t memPool,
+structmcMemPoolPtrExportData*exportData)
+从另一个进程导入内存池分配。
+参数
+outptr 指向导入内存的指针
+inmemPool 要从中导入的池
+inexportData 指定要导入的内存的数据
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorInitializationError,mcErrorMemoryAllocation
+在ptr中返回指向导入内存的指针。在导出进程中完成分配操作之前，不得访问导入的内存。导入的内
+存必须先从所有导入进程中释放，然后才能在导出进程中释放。可以使用mcFree或mcFreeAsync释放
+指针。如果使用mcFreeAsync，则必须先在导入进程中完成释放，然后才能在导出进程中释放。
+注解: mcFreeAsync 操作在其流中完成之前，可以在导出进程中使用mcFreeAsyncAPI，只要导
+出进程中的 mcFreeAsync 指定流依赖于导入进程的 mcFreeAsync 即可。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 139
+
+===== Page 153 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemPoolImportPointer, mcMemPoolExportToShareableHandle, mcMemPoolImport‑
+FromShareableHandle,mcMemPoolExportPointer
+2.14.3.15 mcError_t mcMemPoolSetAccess (mcMemPool_t memPool, const struct
+mcMemAccessDesc*descList,size_tcount)
+控制设备之间池的可见性。
+参数
+inmemPool 正在修改的内存池
+indescList 访问描述符数组。每个描述符为单个GPU指示启用访问
+incount 映射数组中的描述符数
+返回值
+mcSuccess,mcErrorInvalidValue
+另请参阅
+mcMemPoolSetAccess,mcMemPoolGetAccess,mcMallocAsync,mcFreeAsync
+2.14.3.16 mcError_t mcMemPoolSetAttribute (mcMemPool_t memPool, enum mcMem‑
+PoolAttrattr,void*value)
+设置内存池的属性。
+参数
+inmemPool 要修改的内存池
+inattr 要修改的属性
+invalue 指向要赋予的值的指针
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 140
+
+===== Page 154 =====
+MXMACA®运行时API参考
+返回值
+mcSuccess,mcErrorInvalidValue
+另请参阅
+mcMemPoolSetAttribute, mcMallocAsync, mcFreeAsync, mcDeviceGetDefaultMemPool, mcDe‑
+viceGetMemPool,mcMemPoolCreate
+2.14.3.17 mcError_t mcMemPoolTrimTo (mcMemPool_t memPool, size_t minBytesTo‑
+Keep)
+尝试将内存释放回操作系统。
+参数
+inmemPool 要修剪的内存池
+inminBytesToKeep 如果内存池预留的字节数少于minBytesToKeep，则TrimTo操作为no‑
+op。否则，要保证内存池在操作后至少预留的minBytesToKeep字节
+返回值
+mcSuccess,mcErrorInvalidValue,mcErrorNotSupported
+将内存释放回操作系统，直到池中包含的预留字节数少于minBytesToKeep，或者分配器无法安全释放
+更多内存。分配器无法释放支持未完成异步分配的操作系统分配。操作系统分配的粒度可能与用户分配
+的粒度不同。
+注解:
+•尚未释放的分配算作未完成。
+•已异步释放但尚未在主机上观察到其完成的分配（例如，通过同步）可以算作未完成的分配。
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 141
+
+===== Page 155 =====
+MXMACA®运行时API参考
+另请参阅
+mcMemPoolTrimTo, mcMallocAsync, mcFreeAsync, mcDeviceGetDefaultMemPool, mcDeviceGet‑
+MemPool,mcMemPoolCreate
+2.15流内存操作
+2.15.1模块描述
+本章节介绍MXMACA运行时API的流内存操作函数。
+2.15.2函数
+•mcError_t mcStreamWaitValue32 (mcStream_tstream,void*ptr,uint32_tvalue,unsignedint
+flags)
+•mcError_t mcStreamWaitValue64 (mcStream_tstream,void*ptr,uint64_tvalue,unsignedint
+flags)
+•mcError_t mcStreamWriteValue32 (mcStream_tstream,void*ptr,uint32_tvalue,unsignedint
+flags)
+•mcError_t mcStreamWriteValue64 (mcStream_tstream,void*ptr,uint64_tvalue,unsignedint
+flags)
+2 MXMACA运行时API模块 沐曦专有信息 RD‑23021‑020‑F5_V03 | 142
+
+===== Page 156 =====
+MXMACA®运行时API参考
+3数据结构和数据字段
+参见MXMACA软件包中的头文件，MXMACA的安装参见《曦云®系列通用GPU快速上手指南》 。
+3 数据结构和数据字段 沐曦专有信息 RD‑23021‑020‑F5_V03 | 143
+
+===== Page 157 =====
+MXMACA®运行时API参考
+4附录
+4.1术语/缩略语
+术语/缩略语 全名 描述
+IPC InterprocessCommunication 进程间通信
+mc MXMACA运行时API函数的前缀
+MXMACA MetaX Advanced Compute Architec‑
+ture沐曦推出的 GPU 软件栈，包含了沐曦 GPU
+的底层驱动、编译器、数学库及整套软件工
+具套件
+PCIe PeripheralComponentInterconnect‑
+Express高速串行计算机扩展总线
+SIMD SingleInstructionMultipleData 单指令、多数据
+SIMT SingleInstructionMultipleThread 单指令、多线程
+SVM SharedVirtualMemory 共享虚拟内存
+4 附录 沐曦专有信息 RD‑23021‑020‑F5_V03 | 144
+

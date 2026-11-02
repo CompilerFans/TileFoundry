@@ -1,0 +1,46 @@
+[spec]
+schema = "tilefoundry.maca.device/v1"
+kind = "device"
+id = "metax.c500"
+
+[compatibility]
+architectures = ["metax.c500.architecture"]
+
+[facts.identity.name]
+value = "c500"
+unit = "name"
+origin = "reference"
+source = "../../.agents/skills/metax-kernelopt-wiki/wiki/hardware/c500-arch-overview.md"
+conditions = "C500 device profile"
+
+[facts.memory.dram.capacity]
+value = 68283269120
+unit = "byte"
+origin = "reference"
+source = "targets/metax/tilefoundry_metax/maca/docs/spec/target.md"
+conditions = "65,120 MiB device-reported global memory"
+
+[facts.memory.l2.capacity]
+value = 8388608
+unit = "byte"
+origin = "reference"
+source = "../../.agents/skills/metax-kernelopt-wiki/wiki/hardware/c500-arch-overview.md"
+conditions = "L2 capacity for the documented C500 profile"
+
+[facts.memory.dram.bandwidth]
+value = 1800000000000
+unit = "byte/s"
+origin = "reference"
+source = "../../.agents/skills/metax-kernelopt-wiki/wiki/hardware/c500-arch-overview.md"
+conditions = "stated peak HBM bandwidth of 1.8 TB/s (decimal); analytical ceiling, not a measured calibration"
+
+[facts.compute.core_clock]
+value = 1450000000
+unit = "Hz"
+origin = "reference"
+source = "../../.agents/skills/metax-kernelopt-wiki/wiki/hardware/c500-arch-overview.md"
+conditions = "upper end of stated operating range 955 MHz to 1.45 GHz; peak-rate estimates use this maximum clock"
+
+[facts.memory.dram.latency]
+status = "unavailable"
+conditions = "no device-wide latency value is selected for this static profile"

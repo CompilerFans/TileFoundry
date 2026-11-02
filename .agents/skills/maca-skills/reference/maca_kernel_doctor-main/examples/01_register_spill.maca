@@ -1,0 +1,108 @@
+// 01_register_spill.maca
+// 预期触发: R001 CRITICAL(MT溢出), R002 CRITICAL(ST溢出), R008 CRITICAL(private memory), R009 INFO
+//
+// 这个例子专注展示寄存器溢出 (register spill):
+// 1. 大量活跃变量导致高寄存器压力 (MT + ST)
+// 2. 局部数组分配在栈上 → private memory 使用
+// 3. 任何 private memory 使用都意味着寄存器溢出到全局内存
+
+#include <mcr/maca.h>
+
+__device__ __noinline__ void consumeArray(volatile float* arr, int len) {
+    volatile float sum = 0.0f;
+    for (int i = 0; i < len; i += 2) {
+        sum += arr[i];
+    }
+    arr[0] = sum;
+}
+
+__global__ void registerSpillKernel(volatile float* out, const volatile float* in, int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // 大量独立的局部变量 → 每个都需要寄存器保存
+    volatile float v0 = in[tid];
+    volatile float v1 = in[tid+1];
+    volatile float v2 = in[tid+2];
+    volatile float v3 = in[tid+3];
+    volatile float v4 = in[tid+4];
+    volatile float v5 = in[tid+5];
+    volatile float v6 = in[tid+6];
+    volatile float v7 = in[tid+7];
+    volatile float v8 = in[tid+8];
+    volatile float v9 = in[tid+9];
+    volatile float v10 = in[tid+10];
+    volatile float v11 = in[tid+11];
+    volatile float v12 = in[tid+12];
+    volatile float v13 = in[tid+13];
+    volatile float v14 = in[tid+14];
+    volatile float v15 = in[tid+15];
+    volatile float v16 = in[tid+16];
+    volatile float v17 = in[tid+17];
+    volatile float v18 = in[tid+18];
+    volatile float v19 = in[tid+19];
+    volatile float v20 = in[tid+20];
+    volatile float v21 = in[tid+21];
+    volatile float v22 = in[tid+22];
+    volatile float v23 = in[tid+23];
+    volatile float v24 = in[tid+24];
+    volatile float v25 = in[tid+25];
+    volatile float v26 = in[tid+26];
+    volatile float v27 = in[tid+27];
+    volatile float v28 = in[tid+28];
+    volatile float v29 = in[tid+29];
+    volatile float v30 = in[tid+30];
+    volatile float v31 = in[tid+31];
+    volatile float v32 = in[tid+32];
+    volatile float v33 = in[tid+33];
+    volatile float v34 = in[tid+34];
+    volatile float v35 = in[tid+35];
+    volatile float v36 = in[tid+36];
+    volatile float v37 = in[tid+37];
+    volatile float v38 = in[tid+38];
+    volatile float v39 = in[tid+39];
+
+    // 多次数学运算进一步增加寄存器压力
+    volatile float s0 = sin(v0) * cos(v1) + exp(v2) - log(v3 + 1.0f);
+    volatile float s1 = sin(v4) * cos(v5) + exp(v6) - log(v7 + 1.0f);
+    volatile float s2 = sin(v8) * cos(v9) + exp(v10) - log(v11 + 1.0f);
+    volatile float s3 = sin(v12) * cos(v13) + exp(v14) - log(v15 + 1.0f);
+    volatile float s4 = sin(v16) * cos(v17) + exp(v18) - log(v19 + 1.0f);
+    volatile float s5 = sin(v20) * cos(v21) + exp(v22) - log(v23 + 1.0f);
+    volatile float s6 = sin(v24) * cos(v25) + exp(v26) - log(v27 + 1.0f);
+    volatile float s7 = sin(v28) * cos(v29) + exp(v30) - log(v31 + 1.0f);
+    volatile float s8 = sin(v32) * cos(v33) + exp(v34) - log(v35 + 1.0f);
+    volatile float s9 = sin(v36) * cos(v37) + exp(v38) - log(v39 + 1.0f);
+
+    // 大局部数组 → 分配到栈/private memory
+    // 这必须通过栈帧分配，导致 non-zero stack frame
+    volatile float privateArr[128];
+    for (int i = 0; i < 128 && tid + i < n; i++) {
+        privateArr[i] = in[tid + i] * 0.5f;
+    }
+
+    // 辅助函数调用 → 进一步增加栈帧使用
+    // __noinline__ 防止内联，确保额外的栈分配
+    consumeArray(privateArr, 128);
+
+    // 汇总结果写回，确保不被优化掉
+    volatile float result = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9;
+    for (int i = 0; i < 128; i += 4) {
+        if (tid + i < n) {
+            out[tid + i] = result + privateArr[i];
+        }
+    }
+}
+
+int main() {
+    float *d_out, *d_in;
+    int n = 1024 * 1024;
+    mcMalloc(&d_out, n * sizeof(float));
+    mcMalloc(&d_in, n * sizeof(float));
+
+    registerSpillKernel<<<1024, 256>>>(d_out, d_in, n);
+
+    mcDeviceSynchronize();
+    mcFree(d_out);
+    mcFree(d_in);
+    return 0;
+}

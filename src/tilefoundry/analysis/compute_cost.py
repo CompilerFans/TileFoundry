@@ -71,6 +71,8 @@ def local_duration_ns(
     level: str | None = None,
     scale: int = 1,
     positions: int = 1,
+    unpriced: set[str] | None = None,
+    allow_unpriced: bool = False,
 ) -> int:
     """Price one occurrence's projected work against one unit's throughputs.
 
@@ -97,6 +99,10 @@ def local_duration_ns(
             raise AnalysisError(f"performance: unknown compute dtype {name!r}")
         throughput = services.flops(dtype)
         if throughput is None or throughput <= 0:
+            if allow_unpriced:
+                if unpriced is not None:
+                    unpriced.add(f"dtype:{name}")
+                continue
             raise AnalysisError(
                 f"performance: target states no one-unit throughput for dtype "
                 f"{name!r} at {topology_level!r}"
@@ -108,6 +114,10 @@ def local_duration_ns(
             continue
         throughput = services.ops(kind)
         if throughput is None or throughput <= 0:
+            if allow_unpriced:
+                if unpriced is not None:
+                    unpriced.add(f"service:{kind}")
+                continue
             raise AnalysisError(
                 f"performance: target states no one-unit throughput for {kind!r} "
                 f"work at {topology_level!r}"
@@ -125,6 +135,8 @@ def local_duration_ns(
             crossed = -(-unique[0] // positions) * scale
         throughput = services.bandwidth(memory_level)
         if not crossed or throughput is None:
+            if crossed and allow_unpriced and unpriced is not None:
+                unpriced.add(f"memory:{memory_level}")
             continue
         if throughput <= 0:
             raise AnalysisError(
@@ -194,6 +206,11 @@ def _call_cost_record(
         logical = CostEvaluator().visit(expr, whole)
     except (ValueError, VerifyError) as error:
         raise AnalysisError(str(error)) from None
+    if not locals_by_unit:
+        total_flops = tuple((name, value * positions) for name, value in _counts(logical.flops))
+        total_other_ops = tuple(
+            (name, value * positions) for name, value in _counts(logical.service)
+        )
     for unit, local in locals_by_unit.items():
         try:
             cost = CostEvaluator().visit(expr, local)
@@ -344,8 +361,6 @@ class ComputeCostVisitor(ValuationVisitor[None]):
     ) -> None:
         if not isinstance(expr, Call):
             return
-        if not ctx.units:
-            raise AnalysisError("compute-cost: visitor context is missing its cost context")
         repeats = ctx.scope.repeats_of(expr, ctx.topology_level)
         callee = ctx.callee
         if callee is None:

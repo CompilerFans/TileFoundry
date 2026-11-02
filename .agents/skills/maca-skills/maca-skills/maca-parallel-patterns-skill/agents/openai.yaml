@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Parallel Patterns"
+  short_description: "MXMACA kernel structure and parallel-pattern selection"
+  default_prompt: "Use $maca-parallel-patterns as a structure-selection satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to choosing the parallel pattern. Compare reduction, scan, tiled compute, stencil reuse, gather-scatter, async-copy pipelines, persistent kernels, and warp specialization under MXMACA constraints such as warp=64, then hand the selected pattern back to the main workflow."

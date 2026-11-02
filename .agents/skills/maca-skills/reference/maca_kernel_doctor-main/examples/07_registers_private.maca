@@ -1,0 +1,113 @@
+// 07_registers_private.maca
+// 预期触发: R001(MT溢出) + R002(ST溢出) + R008(private memory/stack frame) + R009(缺少__launch_bounds__)
+//
+// 这个例子展示了寄存器溢出和私有内存使用问题：
+// 1. 大量活跃变量导致极高的寄存器压力 (77 MT + 80 ST)
+// 2. 局部数组和函数调用导致 stack frame 分配到 private memory
+// 3. 这会导致寄存器溢出到全局内存，严重影响性能
+
+// 使用volatile阻止编译器优化，确保private memory分配
+__device__ void helperFunction(volatile float* data, int n) {
+    // 函数调用会导致额外的栈帧开销
+    volatile float temp[32];  // 每个线程32个float -> 128 bytes 分配到private memory/stack
+    for (int i = 0; i < 32; i++) {
+        temp[i] = data[i] * 2.0f;
+    }
+    for (int i = 0; i < 32; i++) {
+        data[i] = temp[i];
+    }
+}
+
+__global__ void highRegisterPressureKernel(volatile float* output, const volatile float* input, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // 大量独立的局部变量 - 每个都需要寄存器保存
+    volatile float a1 = input[idx];
+    volatile float a2 = input[idx + 1];
+    volatile float a3 = input[idx + 2];
+    volatile float a4 = input[idx + 3];
+    volatile float a5 = input[idx + 4];
+    volatile float a6 = input[idx + 5];
+    volatile float a7 = input[idx + 6];
+    volatile float a8 = input[idx + 7];
+    volatile float a9 = input[idx + 8];
+    volatile float a10 = input[idx + 9];
+    volatile float a11 = input[idx + 10];
+    volatile float a12 = input[idx + 11];
+    volatile float a13 = input[idx + 12];
+    volatile float a14 = input[idx + 13];
+    volatile float a15 = input[idx + 14];
+    volatile float a16 = input[idx + 15];
+    volatile float a17 = input[idx + 16];
+    volatile float a18 = input[idx + 17];
+    volatile float a19 = input[idx + 18];
+    volatile float a20 = input[idx + 19];
+    volatile float a21 = input[idx + 20];
+    volatile float a22 = input[idx + 21];
+    volatile float a23 = input[idx + 22];
+    volatile float a24 = input[idx + 23];
+    volatile float a25 = input[idx + 24];
+    volatile float a26 = input[idx + 25];
+    volatile float a27 = input[idx + 26];
+    volatile float a28 = input[idx + 27];
+    volatile float a29 = input[idx + 28];
+    volatile float a30 = input[idx + 29];
+    volatile float a31 = input[idx + 30];
+    volatile float a32 = input[idx + 31];
+    volatile float a33 = input[idx + 32];
+    volatile float a34 = input[idx + 33];
+    volatile float a35 = input[idx + 34];
+    volatile float a36 = input[idx + 35];
+    volatile float a37 = input[idx + 36];
+    volatile float a38 = input[idx + 37];
+    volatile float a39 = input[idx + 38];
+    volatile float a40 = input[idx + 39];
+
+    // 多次数学运算 - 增加寄存器压力
+    volatile float b1 = sin(a1) * cos(a2) + exp(a3) - log(a4 + 1.0f);
+    volatile float b2 = sin(a5) * cos(a6) + exp(a7) - log(a8 + 1.0f);
+    volatile float b3 = sin(a9) * cos(a10) + exp(a11) - log(a12 + 1.0f);
+    volatile float b4 = sin(a13) * cos(a14) + exp(a15) - log(a16 + 1.0f);
+    volatile float b5 = sin(a17) * cos(a18) + exp(a19) - log(a20 + 1.0f);
+    volatile float b6 = sin(a21) * cos(a22) + exp(a23) - log(a24 + 1.0f);
+    volatile float b7 = sin(a25) * cos(a26) + exp(a27) - log(a28 + 1.0f);
+    volatile float b8 = sin(a29) * cos(a30) + exp(a31) - log(a32 + 1.0f);
+    volatile float b9 = sin(a33) * cos(a34) + exp(a35) - log(a36 + 1.0f);
+    volatile float b10 = sin(a37) * cos(a38) + exp(a39) - log(a40 + 1.0f);
+
+    volatile float c1 = sqrt(fabs(b1)) + pow(b2, 1.5f);
+    volatile float c2 = sqrt(fabs(b3)) + pow(b4, 1.5f);
+    volatile float c3 = sqrt(fabs(b5)) + pow(b6, 1.5f);
+    volatile float c4 = sqrt(fabs(b7)) + pow(b8, 1.5f);
+    volatile float c5 = sqrt(fabs(b9)) + pow(b10, 1.5f);
+
+    // 局部数组 - 会分配到private memory / stack frame
+    volatile float localArray[128];  // 128 floats = 512 bytes per thread -> private memory
+    for (int i = 0; i < 128; i++) {
+        if (idx + i < n) {
+            localArray[i] = input[idx + i] * 0.5f;
+        }
+    }
+
+    // 调用辅助函数 - 增加栈帧使用
+    helperFunction(localArray, 128);
+
+    // 写回结果 - 确保所有计算不会被优化掉
+    output[idx] = c1 + c2 + c3 + c4 + c5;
+    for (int i = 0; i < 128; i += 4) {
+        if (idx + i < n) {
+            output[idx + i] += localArray[i] + localArray[i+1];
+        }
+    }
+}
+
+// 保留原有的vector kernels作为对照
+__global__ void vectorAddKernel(float* out, const float* a, const float* b, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) out[idx] = a[idx] + b[idx];
+}
+
+__global__ void vectorMulKernel(float* out, const float* a, const float* b, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) out[idx] = a[idx] * b[idx];
+}

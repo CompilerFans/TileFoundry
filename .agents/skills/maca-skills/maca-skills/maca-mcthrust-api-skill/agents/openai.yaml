@@ -1,0 +1,4 @@
+interface:
+  display_name: "mcThrust API"
+  short_description: "mcThrust API lookup"
+  default_prompt: "Use $maca-mcthrust-api as a library-lookup satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to mcThrust API questions. Answer with page citations."

@@ -1,0 +1,42 @@
+# trace-report environment config template.
+# Run scripts/trace_report_env.py init-config --set KEY=VALUE ...
+# to generate LOCAL_WORKDIR/.trace-report/config/trace_report_env.yaml.
+# validate/export/mode/run use that local active config to build target commands.
+
+CONTAINER_NAME: ""
+SERVER_USER: ""
+SERVER_HOST: ""
+
+LOCAL_WORKDIR: "."
+REMOTE_WORKDIR: "."
+
+OP_EXEC_CMD: "./test_maca"
+HEURISTIC_BOUND_MODE: "coarse"
+COLLECT_TIMEOUT_SECONDS: "600"
+REQUIRE_MCPROFILER: "false"
+
+MACA_VISIBLE_DEVICES: "0"
+# CycleTrace options: sample mode empty means tool default A(all kernels).
+# Use CYCLE_TRACE_SAMPLE_MODE=C with CYCLE_TRACE_KERNEL_NAME to narrow large traces.
+# See reference/12-cycle-trace-options.md for A/B/C/D and PEU bitmap semantics.
+CYCLE_TRACE_TARGET_PEU: "1"
+CYCLE_TRACE_DPG_PAGE_NUM: "32"
+CYCLE_TRACE_TARGET_AP: "0"
+CYCLE_TRACE_DPC_ID: "0"
+CYCLE_TRACE_SAMPLE_MODE: ""
+CYCLE_TRACE_KERNEL_NAME: ""
+CYCLE_TRACE_KERNEL_REPEAT: ""
+CYCLE_TRACE_TOOLS_JSON: "/opt/maca/etc/tools.json"
+PROFILER_PORT: "50123"
+
+ENABLE_SOURCE_LATENCY: "false"
+MACA_SOURCE_FILE: ""
+MACA_LINEINFO_BINARY: ""
+MACA_LINEINFO_CYCLE_TRACE_EXEC_CMD: ""
+MACA_OBJDUMP_BIN: "/opt/maca/restricted/Tools/mxgpu_llvm/bin/mxobjdump"
+MACA_OBJDUMP_ARGS: "--source --print-code"
+MACA_LLVM_OBJDUMP_BIN: ""
+
+MC_TRACER_BIN: "/opt/maca/bin/mcTracer"
+CYCLE_TRACE_BIN: "/opt/maca-20250727/bin/cycle-trace-ng"
+MC_PROFILER_BIN: "/opt/mcProfiler-linux/mcProfiler"

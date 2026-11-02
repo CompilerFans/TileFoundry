@@ -38,6 +38,7 @@ class PerformanceContext(AnalyzeContext):
     active: int = 1
     parallel: TopologyLevelFacts | None = None
     occurrences: list[tuple[IterationScope, Call, int]] = field(default_factory=list)
+    unpriced: set[str] = field(default_factory=set)
 
 
 class PerformanceVisitor(ValuationVisitor[None]):
@@ -53,6 +54,7 @@ class PerformanceVisitor(ValuationVisitor[None]):
             raise AnalysisError(f"performance: missing summary for {callee.name!r}")
         waves = _waves(ctx.definitions[id(callee)], ctx.parallel)
         duration = (summary.timeline.end_ns - summary.timeline.start_ns) // waves
+        ctx.unpriced.update(summary.unpriced_services)
         ctx.occurrences.append((ctx.scope, call, duration))
 
     def default_visit_leaf(
@@ -68,13 +70,18 @@ class PerformanceVisitor(ValuationVisitor[None]):
         if ctx.facts is None:
             raise AnalysisError("performance: visitor context is missing target facts")
         inflight = inflight_bytes(expr, scope, ctx.target, ctx.facts.bandwidth_level)
+        services = ctx.target.get_facts(
+            PerformanceServiceFacts, (ctx.topology_level, ctx.active, inflight)
+        )
         duration = local_duration_ns(
             cost,
             ctx.facts,
-            ctx.target.get_facts(PerformanceServiceFacts, (ctx.topology_level, ctx.active, inflight)),
+            services,
             moved=moved,
             topology_level=ctx.topology_level,
             positions=min(scope.mesh_positions(ctx.topology_level), ctx.active),
+            unpriced=ctx.unpriced,
+            allow_unpriced=services.allow_unpriced,
         )
         ctx.occurrences.append((scope, expr, duration))
 
@@ -178,6 +185,7 @@ def analyze_performance(function: Function, context: AnalyzeContext) -> None:
                 start_ns=0, end_ns=summary_end * _waves(context.scope, level)
             ),
             wave=(positions, physical),
+            unpriced_services=tuple(sorted(performance_context.unpriced)),
         ),
     )
 

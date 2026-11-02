@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Kernel Profiling"
+  short_description: "MXMACA kernel profiling, baseline measurement, and bottleneck evidence"
+  default_prompt: "Use $maca-kernel-profiling as a measurement and attribution satellite under $maca-kernel-dev-and-opt. Separate hotspot kernels from copy and synchronization overhead, classify memory-bound vs compute-bound behavior, reason about roofline, occupancy, stalls, and source correlation, then hand evidence back to the main workflow for next-step routing."

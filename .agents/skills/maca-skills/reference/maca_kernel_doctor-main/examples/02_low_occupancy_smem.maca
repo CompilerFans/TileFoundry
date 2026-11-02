@@ -1,0 +1,15 @@
+// 02_low_occupancy_smem.maca
+// 预期触发: R004 CRITICAL(64KB smem → 1 block/AP, 25% occ), R012 WARN
+//
+// 64KB共享内存占满每AP的smem预算 → 严重限制occupancy
+
+__global__ void lowOccSmemKernel(float* out, const float* in, int n) {
+    __shared__ float smem[16384]; // 64KB — 占满AP共享内存
+    int tid = threadIdx.x;
+
+    if (tid < 16384) smem[tid] = in[tid % n];
+    __syncthreads();
+
+    float val = smem[tid % 16384];
+    out[tid % n] = val * 2.0f + 1.0f;
+}

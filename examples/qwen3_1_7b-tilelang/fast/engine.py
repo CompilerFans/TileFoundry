@@ -30,19 +30,7 @@ from time import perf_counter
 import torch
 
 import kernels as K
-
-#: Tile shapes per projection, chosen by measuring each under a graph replay:
-#: ``(BN, BK, SK, threads)``. ``SK`` is what keeps an H200's 132 SMs busy on the
-#: narrow projections -- ``N/BN`` blocks alone leaves most of them idle.
-TILES = {
-    "qkv": (256, 64, 8, 256),
-    "o": (128, 128, 8, 128),
-    "gate_up": (256, 64, 2, 256),
-    "down": (128, 128, 8, 128),
-    "head": (128, 128, 128),
-}
-#: Context positions one attention block owns.
-SPLIT = 256
+import profiles as P
 
 
 def _load_module(path: Path, name: str):
@@ -50,6 +38,16 @@ def _load_module(path: Path, name: str):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _device_index(device: str) -> int:
+    """The index out of a ``"cuda:N"`` string, or the current device for a bare one."""
+    _, _, tail = device.partition(":")
+    if tail.isdigit():
+        return int(tail)
+    import torch  # noqa: PLC0415 -- optional runtime dep
+
+    return torch.cuda.current_device() if torch.cuda.is_available() else 0
 
 
 @dataclass(frozen=True)
@@ -70,7 +68,12 @@ class Engine:
     """A loaded Qwen3-1.7B and one captured decode step over it."""
 
     def __init__(self, ckpt: str | Path, ref_dir: str | Path, *, device: str = "cuda:0",
-                 max_new: int = 2048, prompt_room: int = 512):
+                 max_new: int = 2048, prompt_room: int = 512, profile: P.Profile | None = None):
+        """Load the checkpoint, build the buffers and kernels, capture one step.
+
+        *profile* defaults to what the device at *device* can launch, read by
+        ``profiles.for_device``; pass one to pin the tiles a run is measured at.
+        """
         from tilefoundry.runtime import SafetensorsResource
 
         ref_dir = Path(ref_dir)
@@ -80,6 +83,11 @@ class Engine:
         self.cfg = cfg
         self.device = device
         self.dt = torch.bfloat16
+
+        self.profile = profile if profile is not None else P.for_device(_device_index(device))
+        self.tiles = dict(self.profile.tiles)
+        self.stages = self.profile.stages
+        self.split = self.profile.split
 
         self.H = cfg.hidden_size
         self.HQ = cfg.num_attention_heads
@@ -93,8 +101,8 @@ class Engine:
         self.qkv_n = self.HQ * self.D + 2 * self.HKV * self.D
 
         self.nsteps = max_new + prompt_room
-        self.cap = ((self.nsteps + SPLIT - 1) // SPLIT) * SPLIT
-        self.ns = self.cap // SPLIT
+        self.cap = ((self.nsteps + self.split - 1) // self.split) * self.split
+        self.ns = self.cap // self.split
 
         loaded = self.ref.Qwen3_1_7B.load(
             SafetensorsResource(str(ckpt), device=device, alias=alias_mod.hf_alias(cfg))
@@ -108,13 +116,29 @@ class Engine:
 
     # ---------------------------------------------------------------- weights
     def _pack(self, loaded):
-        """Fuse the projections a single GEMV can serve, and keep the rest as is."""
-        self.w_embed = loaded.constants["w_embed"]
-        self.w_head = loaded.constants["w_head"]
-        self.gamma_final = loaded.constants["gamma_final"]
+        """Fuse the projections a single GEMV can serve, and keep the rest as is.
+
+        Weights are read through each reading's own resource, by declared name.
+        Only the root's names are its own; a layer's are read from that layer's
+        child reading, which is the resource subtreed to ``layer{i}``.
+
+        A ``LoadedModule`` used to expose ``constants``, a mapping filled at load
+        time; it now holds the resource and reads a weight at first use, so the
+        names are asked of the resource that owns them. Reading through the child
+        rather than the root is what applies that child's prefix -- ``layer0.w_q``
+        -- and the child's own alias, which the published checkpoint needs.
+        """
+        self.w_embed = loaded.resource.load("w_embed")
+        self.w_head = loaded.resource.load("w_head")
+        self.gamma_final = loaded.resource.load("gamma_final")
         self.layers = []
         for i in range(self.L):
-            c = loaded.layers[i].constants
+            read = getattr(loaded, f"layer{i}").resource
+            c = {
+                name: read.load(name)
+                for name in ("gamma_in", "gamma_post", "gamma_q", "gamma_k",
+                             "w_q", "w_k", "w_v", "w_o", "w_gate", "w_up", "w_down")
+            }
             self.layers.append({
                 "gamma_in": c["gamma_in"],
                 "gamma_post": c["gamma_post"],
@@ -144,10 +168,10 @@ class Engine:
         self.h1 = z(self.H)
         self.xn1 = z(self.H)
         self.q = z(self.HQ * self.D)
-        self.qkv_part = z(TILES["qkv"][2], self.qkv_n, dtype=f32)
-        self.o_part = z(TILES["o"][2], self.H, dtype=f32)
-        self.gu_part = z(TILES["gate_up"][2], 2 * self.I, dtype=f32)
-        self.d_part = z(TILES["down"][2], self.H, dtype=f32)
+        self.qkv_part = z(self.tiles["qkv"][2], self.qkv_n, dtype=f32)
+        self.o_part = z(self.tiles["o"][2], self.H, dtype=f32)
+        self.gu_part = z(self.tiles["gate_up"][2], 2 * self.I, dtype=f32)
+        self.d_part = z(self.tiles["down"][2], self.H, dtype=f32)
         self.op = z(self.ns, self.HQ, self.D, dtype=f32)
         self.mp = z(self.ns, self.HQ, dtype=f32)
         self.lp = z(self.ns, self.HQ, dtype=f32)
@@ -165,23 +189,22 @@ class Engine:
     # ---------------------------------------------------------------- kernels
     def _kernels(self):
         H, HQ, HKV, D, I, V = self.H, self.HQ, self.HKV, self.D, self.I, self.V
+        T, st = self.tiles, self.stages
         self.k_embed = K.embed(V, H)
         self.k_norm = K.rms_norm(H, self.eps)
-        self.k_qkv = K.gemv(H, self.qkv_n, *TILES["qkv"])
+        self.k_qkv = K.gemv(H, self.qkv_n, *T["qkv"], st)
         self.k_rope = K.qk_rope_cache(
-            HQ, HKV, D, self.cap, self.cap, TILES["qkv"][2], self.eps
+            HQ, HKV, D, self.cap, self.cap, T["qkv"][2], self.eps
         )
-        self.k_attn = K.attn_partial(HQ, HKV, D, self.cap, SPLIT, self.scale)
+        self.k_attn = K.attn_partial(HQ, HKV, D, self.cap, self.split, self.scale)
         # o_proj merges the attention splits itself; down_proj activates its own
         # slice of the gate/up partial. Two fewer launches per layer.
-        self.k_o = K.gemv_attn_combine(HQ, D, H, *TILES["o"][:3], self.ns,
-                                       TILES["o"][3])
-        self.k_rn_post = K.resid_rms_norm(H, TILES["o"][2], self.eps)
-        self.k_gu = K.gemv(H, 2 * I, *TILES["gate_up"])
-        self.k_down = K.gemv_silu(I, H, *TILES["down"][:3],
-                                  TILES["gate_up"][2], TILES["down"][3])
-        self.k_rn_in = K.resid_rms_norm(H, TILES["down"][2], self.eps)
-        self.k_head, self.nb = K.lm_head(H, V, *TILES["head"])
+        self.k_o = K.gemv_attn_combine(HQ, D, H, *T["o"][:3], self.ns, T["o"][3], st)
+        self.k_rn_post = K.resid_rms_norm(H, T["o"][2], self.eps)
+        self.k_gu = K.gemv(H, 2 * I, *T["gate_up"], st)
+        self.k_down = K.gemv_silu(I, H, *T["down"][:3], T["gate_up"][2], T["down"][3], st)
+        self.k_rn_in = K.resid_rms_norm(H, T["down"][2], self.eps)
+        self.k_head, self.nb = K.lm_head(H, V, *T["head"], st)
         self.bv = torch.zeros(self.nb, device=self.device, dtype=torch.float32)
         self.bi = torch.zeros(self.nb, device=self.device, dtype=torch.int32)
         self.k_sample = K.sample_step(self.nb, self.nsteps)

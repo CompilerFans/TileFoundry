@@ -1,0 +1,4 @@
+interface:
+  display_name: "mcPyTorch 用户指南"
+  short_description: "mcPyTorch setup and framework integration"
+  default_prompt: "Use $maca-mcpytorch as a framework-integration satellite under $maca-kernel-dev-and-opt for mcPyTorch installation, environment setup, usage guidance, and PyTorch-facing integration questions on MACA GPUs. Hand custom-kernel development, profiling, and optimization follow-up back to the main workflow. Prefer Chinese answers with page citations from the packaged guide."

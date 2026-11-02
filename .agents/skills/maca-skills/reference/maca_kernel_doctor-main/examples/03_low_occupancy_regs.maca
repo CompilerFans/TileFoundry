@@ -1,0 +1,20 @@
+// 03_low_occupancy_regs.maca
+// 预期触发: R004 CRITICAL(32KB smem → 2 blocks/AP, 50% occ), R009 INFO
+//
+// 32KB共享内存允许2个block/AP → 50% occupancy
+// 数学运算链增加寄存器压力
+
+__global__ void lowOccRegsKernel(float* out, const float* in, int n) {
+    __shared__ float smem[8192]; // 32KB → 2 blocks/AP
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid < 8192) smem[tid] = in[tid % n];
+
+    float x = in[tid % n];
+    float a = sinf(x), b = cosf(x);
+    float c = sqrtf(a*a + b*b);
+    float d = expf(c * 0.1f);
+    float e = logf(d + 1.0f);
+
+    __syncthreads();
+    out[tid % n] = e + smem[(tid + 1) % 8192];
+}

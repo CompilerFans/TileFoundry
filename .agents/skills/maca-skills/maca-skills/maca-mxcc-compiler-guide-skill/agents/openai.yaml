@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXCC 编译器指南"
+  short_description: "mxcc compilation, linking, and build troubleshooting"
+  default_prompt: "Use $maca-mxcc-compiler-guide as a compilation satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to mxcc command structure, supported input files, compilation and device-link stages, build examples, or compiler terminology on MXMACA. Hand detailed compiler option meanings and tuning tradeoffs to $maca-mxcc-options. Prefer Chinese answers with guide-grounded behavior and page citations."

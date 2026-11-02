@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Kernel 优化指南"
+  short_description: "MXMACA kernel optimization after the hotspot is isolated"
+  default_prompt: "Use $maca-kernel-optimization as an implementation satellite under $maca-kernel-dev-and-opt after the workflow has isolated the issue to kernel code. Prioritize algorithm and dataflow changes, then memory access, warp=64 mapping, shared/register trade-offs, and only then compiler flags or micro-tuning. Cite doc page markers when using MXMACA-specific semantics."

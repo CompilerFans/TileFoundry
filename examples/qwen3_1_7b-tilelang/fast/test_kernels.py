@@ -7,12 +7,21 @@ import sys
 import torch
 
 import kernels as K
+import profiles as P
 
 DEV = "cuda:0"
 H, HQ, HKV, D, I, V = 2048, 16, 8, 128, 6144, 151936
 EPS = 1e-6
 MP = 4096
 FAIL = []
+
+# The tiles the engine builds from, so this checks the shapes actually launched
+# on whichever accelerator is present rather than the ones it was first written
+# for. A C500 block is capped at 64 KiB and cannot stage the H200 tiles at all.
+_PROFILE = P.for_device()
+T = _PROFILE.tiles
+STAGES = _PROFILE.stages
+SPLIT = _PROFILE.split
 
 
 def report(name, got, ref, rtol=2e-2, atol=2e-2):
@@ -40,7 +49,7 @@ def t_rms_norm():
 
 
 def t_resid_rms_norm():
-    SK = 8
+    SK = T["down"][2]
     a = torch.randn(H, device=DEV, dtype=torch.bfloat16)
     p = torch.randn(SK, H, device=DEV, dtype=torch.float32)
     g = torch.randn(H, device=DEV, dtype=torch.bfloat16)
@@ -55,21 +64,22 @@ def t_resid_rms_norm():
 
 
 def t_gemv():
-    for Kd, N, BN, BK, SK, thr in [
-        (H, 4096, 256, 64, 8, 256), (H, H, 128, 128, 8, 128),
-        (H, 2 * I, 256, 64, 2, 256), (I, H, 128, 128, 8, 128),
+    for Kd, N, tile in [
+        (H, HQ * D + 2 * HKV * D, T["qkv"]), (H, H, T["o"]),
+        (H, 2 * I, T["gate_up"]), (I, H, T["down"]),
     ]:
+        BN, BK, SK, thr = tile
         x = torch.randn(Kd, device=DEV, dtype=torch.bfloat16)
         w = torch.randn(Kd, N, device=DEV, dtype=torch.bfloat16) / Kd**0.5
         p = torch.empty(SK, N, device=DEV, dtype=torch.float32)
-        K.gemv(Kd, N, BN, BK, SK, thr)(x, w, p)
+        K.gemv(Kd, N, BN, BK, SK, thr, STAGES)(x, w, p)
         report(f"gemv {Kd}x{N}", p.sum(0), x.float() @ w.float(), rtol=5e-3)
 
 
 def t_lm_head():
     x = torch.randn(H, device=DEV, dtype=torch.bfloat16)
     w = torch.randn(H, V, device=DEV, dtype=torch.bfloat16) / H**0.5
-    kern, NB = K.lm_head(H, V, 128, 128, 128)
+    kern, NB = K.lm_head(H, V, *T["head"], STAGES)
     o = torch.empty(V, device=DEV, dtype=torch.float32)
     bv = torch.empty(NB, device=DEV, dtype=torch.float32)
     bi = torch.empty(NB, device=DEV, dtype=torch.int32)
@@ -130,7 +140,7 @@ def _attn_ref(q, kc, vc, cur):
 
 
 def t_attn():
-    CAP, SS, BS = 2560, 256, 128
+    CAP, SS, BS = 2560, SPLIT, 128
     for cur in (1, 5, 256, 257, 700, 2048):
         pos = cur - 1
         q = torch.randn(HQ, D, device=DEV, dtype=torch.bfloat16)
@@ -151,7 +161,7 @@ def t_attn():
 
 
 def t_silu_mul():
-    SK = 2
+    SK = T["gate_up"][2]
     p = torch.randn(SK, 2 * I, device=DEV, dtype=torch.float32)
     o = torch.empty(I, device=DEV, dtype=torch.bfloat16)
     K.silu_mul(I, SK)(p, o)

@@ -348,6 +348,7 @@ class PerformanceSummaryMetadata(IRMetadata):
 
     timeline: TimelineMetadata
     wave: tuple[int, int]
+    unpriced_services: tuple[str, ...] = ()
 
 
 __all__ = [

@@ -1,0 +1,4 @@
+interface:
+  display_name: "cu-bridge 迁移指南"
+  short_description: "CUDA-to-MXMACA cu-bridge migration intake"
+  default_prompt: "Use $maca-cu-bridge-porting as a migration satellite under $maca-kernel-dev-and-opt to move CUDA source trees to MXMACA with cu-bridge. Choose between single-file, Makefile, CMake, and PTX migration paths, check CUCC_PATH/CUDA_PATH setup, identify launch-syntax and warpSize pitfalls, and hand kernel development or performance follow-up back to the main workflow."

@@ -1,0 +1,117 @@
+// 10_register_sweep.maca
+// 验证编译器寄存器分配与占用率模型的一致性
+//
+// 编译方式: mxcc -c -DBLOCK_SIZE=<N> 10_register_sweep.maca -o 10_register_sweep_<N>.o
+// BLOCK_SIZE 从 1024 递减到 64, 步长 64
+//
+// 预期: BLOCK_SIZE 越大 → 编译器分配越少寄存器 (保证 ≥1 block/AP)
+//       BLOCK_SIZE 越小 → 编译器可分配更多寄存器
+
+#include <mcr/maca.h>
+
+#ifndef BLOCK_SIZE
+#define BLOCK_SIZE 256
+#endif
+
+// 大量独立活跃变量 → 极高寄存器压力
+// volatile 防止编译器优化掉变量
+__launch_bounds__(BLOCK_SIZE, 1)
+__global__ void regSweepKernel(volatile float* out, const volatile float* in, int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+
+    // 64 个独立浮点变量, 每个有独立的计算链
+    volatile float v0 = in[tid] * 1.0f;
+    volatile float v1 = in[tid] * 1.1f + v0;
+    volatile float v2 = in[tid] * 1.2f + v1;
+    volatile float v3 = in[tid] * 1.3f + v2;
+    volatile float v4 = in[tid] * 1.4f + v3;
+    volatile float v5 = in[tid] * 1.5f + v4;
+    volatile float v6 = in[tid] * 1.6f + v5;
+    volatile float v7 = in[tid] * 1.7f + v6;
+    volatile float v8 = in[tid] * 1.8f + v7;
+    volatile float v9 = in[tid] * 1.9f + v8;
+    volatile float v10 = in[tid] * 2.0f + v9;
+    volatile float v11 = in[tid] * 2.1f + v10;
+    volatile float v12 = in[tid] * 2.2f + v11;
+    volatile float v13 = in[tid] * 2.3f + v12;
+    volatile float v14 = in[tid] * 2.4f + v13;
+    volatile float v15 = in[tid] * 2.5f + v14;
+    volatile float v16 = in[tid] * 2.6f + v15;
+    volatile float v17 = in[tid] * 2.7f + v16;
+    volatile float v18 = in[tid] * 2.8f + v17;
+    volatile float v19 = in[tid] * 2.9f + v18;
+    volatile float v20 = in[tid] * 3.0f + v19;
+    volatile float v21 = in[tid] * 3.1f + v20;
+    volatile float v22 = in[tid] * 3.2f + v21;
+    volatile float v23 = in[tid] * 3.3f + v22;
+    volatile float v24 = in[tid] * 3.4f + v23;
+    volatile float v25 = in[tid] * 3.5f + v24;
+    volatile float v26 = in[tid] * 3.6f + v25;
+    volatile float v27 = in[tid] * 3.7f + v26;
+    volatile float v28 = in[tid] * 3.8f + v27;
+    volatile float v29 = in[tid] * 3.9f + v28;
+    volatile float v30 = in[tid] * 4.0f + v29;
+    volatile float v31 = in[tid] * 4.1f + v30;
+    volatile float v32 = in[tid] * 4.2f + v31;
+    volatile float v33 = in[tid] * 4.3f + v32;
+    volatile float v34 = in[tid] * 4.4f + v33;
+    volatile float v35 = in[tid] * 4.5f + v34;
+    volatile float v36 = in[tid] * 4.6f + v35;
+    volatile float v37 = in[tid] * 4.7f + v36;
+    volatile float v38 = in[tid] * 4.8f + v37;
+    volatile float v39 = in[tid] * 4.9f + v38;
+    volatile float v40 = in[tid] * 5.0f + v39;
+    volatile float v41 = in[tid] * 5.1f + v40;
+    volatile float v42 = in[tid] * 5.2f + v41;
+    volatile float v43 = in[tid] * 5.3f + v42;
+    volatile float v44 = in[tid] * 5.4f + v43;
+    volatile float v45 = in[tid] * 5.5f + v44;
+    volatile float v46 = in[tid] * 5.6f + v45;
+    volatile float v47 = in[tid] * 5.7f + v46;
+    volatile float v48 = in[tid] * 5.8f + v47;
+    volatile float v49 = in[tid] * 5.9f + v48;
+    volatile float v50 = in[tid] * 6.0f + v49;
+    volatile float v51 = in[tid] * 6.1f + v50;
+    volatile float v52 = in[tid] * 6.2f + v51;
+    volatile float v53 = in[tid] * 6.3f + v52;
+    volatile float v54 = in[tid] * 6.4f + v53;
+    volatile float v55 = in[tid] * 6.5f + v54;
+    volatile float v56 = in[tid] * 6.6f + v55;
+    volatile float v57 = in[tid] * 6.7f + v56;
+    volatile float v58 = in[tid] * 6.8f + v57;
+    volatile float v59 = in[tid] * 6.9f + v58;
+    volatile float v60 = in[tid] * 7.0f + v59;
+    volatile float v61 = in[tid] * 7.1f + v60;
+    volatile float v62 = in[tid] * 7.2f + v61;
+    volatile float v63 = in[tid] * 7.3f + v62;
+
+    // 数学函数链进一步增加压力
+    volatile float m0 = sinf(v0) + cosf(v1);
+    volatile float m1 = sinf(v2) + cosf(v3);
+    volatile float m2 = sinf(v4) + cosf(v5);
+    volatile float m3 = sinf(v6) + cosf(v7);
+    volatile float m4 = expf(v8) + logf(v9 + 1.0f);
+    volatile float m5 = expf(v10) + logf(v11 + 1.0f);
+    volatile float m6 = sqrtf(v12*v12 + v13*v13);
+    volatile float m7 = sqrtf(v14*v14 + v15*v15);
+
+    // 汇总写回
+    float sum = v16+v17+v18+v19+v20+v21+v22+v23+v24+v25+v26+v27+v28+v29
+              +v30+v31+v32+v33+v34+v35+v36+v37+v38+v39+v40+v41+v42+v43
+              +v44+v45+v46+v47+v48+v49+v50+v51+v52+v53+v54+v55+v56+v57
+              +v58+v59+v60+v61+v62+v63+m0+m1+m2+m3+m4+m5+m6+m7;
+    out[tid] = sum;
+}
+
+int main() {
+    int n = 1024 * 1024;
+    float *d_out, *d_in;
+    mcMalloc(&d_out, n * sizeof(float));
+    mcMalloc(&d_in, n * sizeof(float));
+    regSweepKernel<<<1024, BLOCK_SIZE>>>(d_out, d_in, n);
+    mcDeviceSynchronize();
+    mcFree(d_out);
+    mcFree(d_in);
+    return 0;
+}

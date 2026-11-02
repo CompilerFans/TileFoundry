@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA 视频编解码 VPU 指南"
+  short_description: "MetaX VPU video codec C API"
+  default_prompt: "Use $maca-vpu for the MetaX GPU video codec VPU hardware C API: device management (mcInit/mcSetDevice/mcDeviceDestroy), memory types (mcVpuMemType/mcVpuFrameInfo), encode flow (mcVpueOpen/mcVpueCtrl/mcVpuePutFrame/mcVpueGetFrame), decode flow (mcVpudOpen/mcVpudClose), multi-process codec, and VPU FFmpeg integration. Search references/maca_vpu_programming_guide_cn_v05.txt and cite its ===== Page N ===== markers."

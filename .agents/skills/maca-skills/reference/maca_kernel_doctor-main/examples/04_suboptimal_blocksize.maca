@@ -1,0 +1,12 @@
+// 04_suboptimal_blocksize.maca
+// 预期触发: R005 INFO(blocksize=33非wavefront倍数), R006 WARN(blocksize=33<64)
+//
+// __launch_bounds__(33) 会将 max_block_size=33 写入 .mc_fatbin，
+// 使诊断工具无需额外参数即可检测波前对齐问题。
+
+__global__ void __launch_bounds__(33) suboptimalBlockKernel(float* out, const float* in, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) {
+        out[idx] = in[idx] * 2.0f;
+    }
+}

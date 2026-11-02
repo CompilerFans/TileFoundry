@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA FFmpeg 命令行手册"
+  short_description: "MetaX FFmpeg hwenc/hwdec/filter CLI"
+  default_prompt: "Use $maca-ffmpeg for MXMACA FFmpeg command-line usage: MetaX hardware encoders/decoders (h264_mxenc, hevc_mxenc, mjpeg_mxenc; h264_mxvid, hevc_mxvid, av1_mxvid, avs2_mxvid, mjpeg_mxvid), host/device hwaccel modes, MetaX hardware filters (scale_metax, overlay_metax, drawbox_metax, crop_metax, hwupload_metax), and composite transcode pipelines. Search references/maca_ffmpeg_commandline_guide_cn_v04.txt and cite its ===== Page N ===== markers."

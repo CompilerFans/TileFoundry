@@ -1090,7 +1090,7 @@ def wave_of(
                 else next(item for item in topologies if item.name == level.name)
             ).size
         )
-    except (UnsupportedCapabilityError, ValueError):
+    except (UnsupportedCapabilityError, ValueError, StopIteration):
         return None
     if declared_units is None:
         return None

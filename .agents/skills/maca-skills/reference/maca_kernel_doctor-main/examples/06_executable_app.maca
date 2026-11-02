@@ -1,0 +1,32 @@
+// 06_executable_app.maca
+// 预期触发: R009 INFO, R012 INFO
+//
+// 演示分析可执行程序(.out)而非对象文件(.o)的流程
+// 包含host端代码和多个kernel
+
+#include <mcr/maca.h>
+
+__global__ void vecAdd(float* out, const float* a, const float* b, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) out[idx] = a[idx] + b[idx];
+}
+
+__global__ void vecMul(float* out, const float* a, const float* b, int n) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < n) out[idx] = a[idx] * b[idx];
+}
+
+int main() {
+    float *d_a, *d_b, *d_c;
+    int n = 1024;
+    mcMalloc(&d_a, n * sizeof(float));
+    mcMalloc(&d_b, n * sizeof(float));
+    mcMalloc(&d_c, n * sizeof(float));
+
+    vecAdd<<<4, 256>>>(d_c, d_a, d_b, n);
+    vecMul<<<4, 256>>>(d_c, d_a, d_b, n);
+
+    mcDeviceSynchronize();
+    mcFree(d_a); mcFree(d_b); mcFree(d_c);
+    return 0;
+}

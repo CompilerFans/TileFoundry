@@ -254,7 +254,14 @@ class PythonPrinter(PrinterBase, ExprFunctor[str], TypeFunctor[str]):
     def print_PerformanceSummaryMetadata(self, record, **_):
         predicted = record.timeline.end_ns - record.timeline.start_ns
         wave = "/".join(map(str, record.wave))
-        return self._record("performance", (("predicted_ns", predicted), ("wave", wave)))
+        fields = [
+            ("predicted_ns", predicted),
+            ("wave", wave),
+            ("complete", not record.unpriced_services),
+        ]
+        if record.unpriced_services:
+            fields.append(("unpriced_services", ",".join(record.unpriced_services)))
+        return self._record("performance", fields)
 
     def print_SourceSpanMetadata(self, record, **_):
         return self._single("source", f"{record.file}:{record.line}:{record.column}")
@@ -282,14 +289,15 @@ class PythonPrinter(PrinterBase, ExprFunctor[str], TypeFunctor[str]):
         return self._single("error", record.text)
 
     def print_PerformanceSummaryView(self, record, **_):
-        return self._record(
-            "performance",
-            (
-                ("root", record.root, ""),
-                ("predicted_ns", record.predicted_ns, 0),
-                ("wave", record.wave, ""),
-            ),
-        )
+        fields = [
+            ("root", record.root, ""),
+            ("predicted_ns", record.predicted_ns, 0),
+            ("wave", record.wave, ""),
+            ("complete", not record.unpriced_services),
+        ]
+        if record.unpriced_services:
+            fields.append(("unpriced_services", ",".join(record.unpriced_services), ""))
+        return self._record("performance", fields)
 
     def __init__(self) -> None:
         ExprFunctor.__init__(self)

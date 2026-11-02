@@ -44,6 +44,7 @@ from tilefoundry.dsl import ModuleList  # noqa: E402
 from tilefoundry.runtime.decorator import runtime_func, runtime_module  # noqa: E402
 
 import kernels as K  # noqa: E402
+import profiles as P  # noqa: E402
 from engine import _load_module  # noqa: E402
 
 _REF_DIR = Path(__file__).resolve().parent.parent / "ref_src"
@@ -58,15 +59,20 @@ I = cfg.intermediate_size
 V = cfg.vocab_size
 EPS = cfg.rms_norm_eps
 QKV_N = HQ * D + 2 * HKV * D
-SPLIT = 256
 
 #: Tiles here are chosen to divide every dimension cleanly, not for speed: this
 #: twin answers "is it the same computation", and the engine answers "how fast".
-T_QKV = (256, 64, 8, 256)
-T_O = (128, 128, 8, 128)
-T_GU = (256, 64, 2, 256)
-T_DOWN = (128, 128, 8, 128)
-T_HEAD = (128, 128, 128)
+#: The split and shapes still have to be *launchable*, so they come from the
+#: same per-accelerator profile the engine reads -- a tile the accelerator
+#: refuses makes `check` fail on capacity rather than on numerics.
+_profile = P.for_device()
+SPLIT = _profile.split
+_STAGES = _profile.stages
+T_QKV = _profile.tiles["qkv"]
+T_O = _profile.tiles["o"]
+T_GU = _profile.tiles["gate_up"]
+T_DOWN = _profile.tiles["down"]
+T_HEAD = _profile.tiles["head"]
 
 
 def _cap(n: int) -> int:
@@ -137,7 +143,7 @@ class LayerTwin:
 
         xn = _rms_norm(hidden, gamma_in).reshape(H)
         part = torch.empty(sk, QKV_N, device=dev, dtype=torch.float32)
-        K.gemv(H, QKV_N, *T_QKV)(xn, _fused(w_q, w_k, w_v), part)
+        K.gemv(H, QKV_N, *T_QKV, _STAGES)(xn, _fused(w_q, w_k, w_v), part)
 
         # zeroed: a slot past the end must contribute exp(-inf) * 0, not * junk
         kc = torch.zeros(cap, HKV * D, device=dev, dtype=hidden.dtype)
@@ -160,7 +166,7 @@ class LayerTwin:
             q, kc, vc, write, op, mpart, lpart
         )
         opart = torch.empty(T_O[2], H, device=dev, dtype=torch.float32)
-        K.gemv_attn_combine(HQ, D, H, *T_O[:3], ns, T_O[3])(
+        K.gemv_attn_combine(HQ, D, H, *T_O[:3], ns, T_O[3], _STAGES)(
             op, mpart, lpart, w_o.reshape(HQ * D, H), opart
         )
         out = opart.sum(0).to(hidden.dtype).reshape(1, 1, H)
@@ -174,9 +180,9 @@ class LayerTwin:
         dev = hidden.device
         xn = _rms_norm(hidden, gamma_post).reshape(H)
         gu = torch.empty(T_GU[2], 2 * I, device=dev, dtype=torch.float32)
-        K.gemv(H, 2 * I, *T_GU)(xn, _fused(w_gate, w_up), gu)
+        K.gemv(H, 2 * I, *T_GU, _STAGES)(xn, _fused(w_gate, w_up), gu)
         dpart = torch.empty(T_DOWN[2], H, device=dev, dtype=torch.float32)
-        K.gemv_silu(I, H, *T_DOWN[:3], T_GU[2], T_DOWN[3])(
+        K.gemv_silu(I, H, *T_DOWN[:3], T_GU[2], T_DOWN[3], _STAGES)(
             gu, w_down.reshape(I, H), dpart
         )
         return dpart.sum(0).to(hidden.dtype).reshape(1, 1, H)
@@ -218,7 +224,7 @@ def final_rms_norm(self, hidden, gamma_final):
 @runtime_func
 def lm_head(self, hidden, w_head):
     dev = hidden.device
-    kern, nb = K.lm_head(H, V, *T_HEAD)
+    kern, nb = K.lm_head(H, V, *T_HEAD, _STAGES)
     logits = torch.empty(V, device=dev, dtype=torch.float32)
     bv = torch.empty(nb, device=dev, dtype=torch.float32)
     bi = torch.empty(nb, device=dev, dtype=torch.int32)

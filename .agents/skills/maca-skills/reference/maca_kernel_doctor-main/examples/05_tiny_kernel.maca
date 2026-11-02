@@ -1,0 +1,10 @@
+// 05_tiny_kernel.maca
+// 预期触发: R012 WARN(ops过少, 启动开销占主导)
+//
+// 每线程仅1次乘法 — 计算量极小
+// 静态分析可通过R012估算检测，但精确判断需运行时profiling
+
+__global__ void tinyKernel(float *out, const float *in) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    out[tid] = in[tid] * 1.0f;
+}

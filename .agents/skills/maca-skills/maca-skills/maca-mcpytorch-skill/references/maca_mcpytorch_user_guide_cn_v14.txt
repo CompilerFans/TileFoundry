@@ -1,0 +1,1052 @@
+===== Page 1 =====
+曦云® 系列通用 GPU
+mcPyTorch 用户指南
+OG‑23031‑020‑F5_V14
+
+2025‑11‑27
+
+
+
+===== Page 2 =====
+声明
+版权所有 ©2023‑2025 沐曦集成电路（上海）股份有限公司。保留所有权利。
+本文档中呈现的信息属于沐曦集成电路（上海）股份有限公司和/或其附属公司（以下统称为“沐曦”），
+非经沐曦事先书面许可，任何实体或个人均不得获得本文档的副本，且无权以任何方式处理本文档，包
+括但不限于使用、复制、修改、合并、出版、发行、销售或传播本文档的部分或全部。
+本文档内容仅供参考，不提供任何形式的、明示或暗示的保证，包括但不限于对适销性、适用于任何目
+的和/或不侵权的保证。在任何情况下，沐曦均不对因本文档引起的、由本文档造成的、或与之相关的任
+何索赔、损害或其他责任负责。
+沐曦保留自行决定随时更改、修改、添加或删除本文档的部分或全部的权利。沐曦保留最终解释权。
+沐曦、MetaX 和其他沐曦图标是沐曦的商标。本文档中提及的所有其他商标和商品名称均为其各自所有
+者的财产。
+
+
+
+===== Page 3 =====
+mcPyTorch 用户指南
+
+目录
+1 概述
+
+1
+
+2 快速安装
+
+2
+
+2.1 基于 pip 安装 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2
+
+2.1.1 环境准备 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2
+
+2.1.2 开始安装 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2
+
+2.1.3 验证安装 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+2.1.4 如何卸载 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+2.2 使用 Docker 运行 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+4
+
+3 功能支持
+
+5
+
+3.1 torch . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+3.2 torch.nn . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+3.2.1 Convolution Layers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+3.2.2 Recurrent Layers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.2.3 Dropout Layers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.3 torch.nn.functional . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.4 torch.Tensor . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.5 Tensor Attributes . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+3.6 Tensor Views . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+3.7 torch.amp . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+3.8 torch.autograd . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+3.9 torch.library . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+3.10 torch.cuda . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+3.10.1 cuda . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+3.10.2 Random Number Generator . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.10.3 Communication collectives . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.10.4 Streams and events . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.10.5 Memory management . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+3.10.6 Tools Extension . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+3.10.7 Jiterator (beta) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+3.11 torch.backends . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.11.1 torch.backends.cuda . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.11.2 torch.backends.cudnn . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.11.3 torch.backends.mps . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+3.11.4 torch.backends.mkl . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.11.5 torch.backends.mkldnn . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.11.6 torch.backends.openmp . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.11.7 torch.backends.opt_einsum . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.12 torch.distributed . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+OG‑23031‑020‑F5_V14
+
+沐曦专有信息
+
+i
+
+
+
+===== Page 4 =====
+mcPyTorch 用户指南
+
+3.13 torch.distributions
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+3.14 torch._dynamo . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+3.15 torch.fft . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.16 torch.fx . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.17 torch.jit . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.18 torch.linalg . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.19 torch.package . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.20 torch.profiler . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.21 torch.nn.init . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.22 torch.onnx . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3.23 torch.optim . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.24 Complex Numbers . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.25 DDP Communication Hooks . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.26 torch.random . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.27 torch.masked . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.28 torch.nested . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.29 torch.sparse . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.30 torch.Storage . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+3.31 torch.testing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.32 torch.utils.benchmark . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.33 torch.utils.bottleneck . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.34 torch.utils.checkpoint . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.35 torch.utils.cpp_extension . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.36 torch.utils.data
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+
+3.37 torch.utils.jit . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.38 torch.utils.model_zoo . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+3.39 torch.utils.tensorboard . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+3.40 Type Info . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+3.41 torch.__config__ . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+4 常用环境变量
+
+18
+
+4.1 PYTORCH_DEFAULT_NCHW . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+4.2 TORCH_ALLOW_TF32_CUBLAS_OVERRIDE . . . . . . . . . . . . . . . . . . . . . . . . . 19
+
+OG‑23031‑020‑F5_V14
+
+沐曦专有信息
+
+ii
+
+
+
+===== Page 5 =====
+mcPyTorch 用户指南
+
+更新记录
+版本
+
+日期
+
+更新说明
+
+V14
+
+2025‑11‑27
+
+更新以下章节：
+1 概述
+3.2.1 Convolution Layers
+3.11.1 torch.backends.cuda
+3.11.2 torch.backends.cudnn
+3.35 torch.utils.cpp_extension
+4 常用环境变量
+
+V13
+
+2025‑10‑24
+
+更新以下章节：
+1 概述
+2.1.2 开始安装
+2.2 使用 Docker 运行
+3.35 torch.utils.cpp_extension
+
+V12
+
+2025‑10‑09
+
+更新以下章节：
+1 概述
+2.1.2 开始安装
+2.2 使用 Docker 运行
+3.35 torch.utils.cpp_extension
+
+V11
+
+2025‑08‑01
+
+更新以下章节：
+2.1.1 环境准备
+2.1.2 开始安装
+2.1.3 验证安装
+3.35 torch.utils.cpp_extension
+
+V10
+
+2025‑06‑25
+
+更新以下章节：
+1 概述
+2.1.1 环境准备
+
+V09
+
+2025‑04‑21
+
+更新以下章节：
+1 概述
+3.35 torch.utils.cpp_extension
+
+V08
+
+2025‑02‑18
+
+更新以下章节：
+1 概述
+3.35 torch.utils.cpp_extension
+新增以下章节：
+3.10.7 Jiterator (beta)
+
+V07
+
+2024‑12‑20
+
+更新以下章节：
+2.1.3 验证安装
+4 常用环境变量
+下页继续
+
+OG‑23031‑020‑F5_V14
+
+沐曦专有信息
+
+iii
+
+
+
+===== Page 6 =====
+mcPyTorch 用户指南
+
+表 1 – 续上页
+版本
+
+日期
+
+更新说明
+
+V06
+
+2024‑11‑08
+
+更新以下章节：
+2.1.3 验证安装
+
+V05
+
+2024‑09‑06
+
+更新以下章节：
+1 概述
+2 快速安装
+3.2.3 Dropout Layers
+3.11.2 torch.backends.cudnn
+新增以下章节：
+4 常用环境变量
+
+V04
+
+2024‑07‑30
+
+更新以下章节：
+1 概述
+2.1.1 环境准备
+2.1.2 开始安装
+3 功能支持
+
+V03
+
+2024‑03‑22
+
+新增曦云 ® 系列 GPU 产品信息
+新增以下章节：
+2.2 使用 Docker 运行
+
+V02
+
+2023‑12‑29
+
+修正部分描述和格式
+更新以下章节：
+2.1.1 环境准备
+2.1.2 开始安装
+
+V01
+
+OG‑23031‑020‑F5_V14
+
+2023‑10‑16
+
+首次发布
+
+沐曦专有信息
+
+iv
+
+
+
+===== Page 7 =====
+mcPyTorch 用户指南
+
+1 概述
+mcPyTorch 在PyTorch的基础上增加了 MXMACA® 后端，支持使用 MXMACA 硬件加速 PyTorch 中各类
+计算任务。
+当前发布包含以下版本安装包：
+• PyTorch 2.4.0 + Python 3.8
+• PyTorch 2.4.0 + Python 3.10
+• PyTorch 2.4.0 + Python 3.12
+• PyTorch 2.6.0 + Python 3.10
+• PyTorch 2.6.0 + Python 3.12
+• PyTorch 2.8.0 + Python 3.10
+• PyTorch 2.8.0 + Python 3.12
+支持 x86_64/Arm 架构下 Ubuntu 20/22/24 以及 CentOS 8/9 系统上运行。mcPyTorch 的具体支持功
+能，参见 3 功能支持。
+
+1 概述
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 1
+
+
+
+===== Page 8 =====
+mcPyTorch 用户指南
+
+2 快速安装
+2.1 基于 pip 安装
+2.1.1 环境准备
+• Python
+匹配目标安装包的 Python 版本
+• MXMACA 环境
+安装 Driver 软件包以及 MXMACA SDK 软件包
+• cu‑bridge 环境
+– 在安装 MXMACA 环境到 /opt/maca/ 目录后，参考 cu‑bridge 的使用指南安装并配置 cu‑bridge 环
+境，将 cu‑bridge 安装到 /opt/maca/tools/ 目录下。可以检查以下文件是否存在，并确认 cu‑bridge
+环境是否准备完毕：
+/opt/maca/tools/cu-bridge/bin/cucc
+/opt/maca/tools/cu-bridge/tools/cmake_maca
+
+– cu‑bridge 环境不需要安装 CUDA Toolkit。
+
+2.1.2 开始安装
+PyTorch 安 装 包 以 maca‑pytorch${pytorch_version}‑py${python_version}‑${MXMACA_
+version}‑${arch_info}.tar.xz 格式命名。
+获取 PyTorch 安装包后，解压可以得到包括 mcPyTorch、mcTorchvison、mcTorchaudio、mcApex、
+mcFlashattn、mcTriton 在内的 whl 格式安装包。
+操作步骤
+安装方式同标准 whl 包。
+1. 安装 mcPyTorch：
+python -m pip install torch-*.whl
+
+2. 安装 mcFlashattn：
+python -m pip install flash_attn-*.whl
+
+3. （可选）安装 mcTorchvision：
+
+2 快速安装
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 2
+
+
+
+===== Page 9 =====
+mcPyTorch 用户指南
+
+python -m pip install torchvision-*.whl
+
+4. （可选）安装 mcTorchaudio：
+python -m pip install torchaudio-*.whl
+
+5. （可选）安装 mcApex：
+python -m pip install apex-*.whl
+
+6. （可选）安装 mcTriton：
+python -m pip install triton-*.whl
+
+2.1.3 验证安装
+操作步骤
+1. 运行前设置环境变量：
+export MACA_PATH=/opt/maca/
+export LD_LIBRARY_PATH=${MACA_PATH}/lib:${MACA_PATH}/mxgpu_llvm/lib:${MACA_PATH}/
+ompi/lib:${LD_LIBRARY_PATH}
+
+,→
+
+export MACA_CLANG_PATH=${MACA_PATH}/mxgpu_llvm/bin
+
+如果使用 PyTorch Extension 功能，需要额外设置以下环境变量：
+export CUDA_PATH=/opt/maca/tools/cu-bridge/
+export CUCC_PATH=/opt/maca/tools/cu-bridge/
+export PATH=${CUCC_PATH}/tools:${CUCC_PATH}/bin:${PATH}
+
+2. 执行以下命令：
+python -c "import torch; print(torch.ones(2).cuda())"
+
+会得到如下打印输出，即表明安装成功：
+tensor([1., 1.], device='cuda:0')
+
+2.1.4 如何卸载
+卸载方式同标准 whl 包。
+操作步骤
+1. 卸载 mcPyTorch：
+
+2 快速安装
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 3
+
+
+
+===== Page 10 =====
+mcPyTorch 用户指南
+
+python -m pip uninstall torch
+
+2.2 使用 Docker 运行
+MXMACA 容器镜像是以离线形式发布。用户可在随本文档发布的软件包中找到相关压缩包。
+操作步骤
+1. 获取 MXMACA 容器镜像，执行以下命令，完成容器镜像的加载：
+docker load < ./${container_name}.container.xz
+
+2. 在 Docker 容器中使用板卡，使用全部曦云系列 GPU（以 C500 为例）：
+docker run -it --device=/dev/mxcd --device=/dev/dri --group-add video ${image_
+name} /bin/bash
+
+,→
+
+2 快速安装
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 4
+
+
+
+===== Page 11 =====
+mcPyTorch 用户指南
+
+3 功能支持
+mcPyTorch 以兼容 PyTorch 的原生使用方式为设计目标。大部分情况下，用户可以参考官方文档获得
+mcPyTorch 的使用方式。
+本章参照 PyTorch 官方文档内容，介绍 mcPyTorch 各模块使用的兼容性和注意事项。其中：
+• 支持：支持并兼容原生用法
+• 部分支持：部分支持原生用法，或 API 行为和原生用法有区别
+
+3.1 torch
+支持
+
+3.2 torch.nn
+支持
+
+3.2.1 Convolution Layers
+支持：
+• nn.Conv1d
+• nn.Conv2d
+• nn.Conv3d
+• nn.ConvTranspose1d
+• nn.ConvTranspose2d
+• nn.ConvTranspose3d
+• nn.LazyConv1d
+• nn.LazyConv2d
+• nn.LazyConv3d
+• nn.LazyConvTranspose1d
+• nn.LazyConvTranspose2d
+• nn.LazyConvTranspose3d
+• nn.Unfold
+• nn.Fold
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 5
+
+
+
+===== Page 12 =====
+mcPyTorch 用户指南
+
+3.2.2 Recurrent Layers
+支持：
+• nn.RNNBase
+• nn.RNN
+• nn.LSTM
+• nn.GRU
+• nn.RNNCell
+• nn.LSTMCell
+• nn.GRUCell
+
+3.2.3 Dropout Layers
+支持：
+• nn.Dropout
+• nn.Dropout1d
+• nn.Dropout2d
+• nn.Dropout3d
+• nn.AlphaDropout
+• nn.FeatureAlphaDropout
+
+注解: PyTorch 中 Dropout 类运算随机行为和硬件参数相关，因此 MXMACA 设备和 CUDA 设备上
+默认运行结果随机行为不一致。
+
+3.3 torch.nn.functional
+支持
+
+3.4 torch.Tensor
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 6
+
+
+
+===== Page 13 =====
+mcPyTorch 用户指南
+
+3.5 Tensor Attributes
+支持
+
+3.6 Tensor Views
+支持：
+• basic slicing and indexing
+• adjoint
+• as_strided
+• detach
+• diagonal
+• expand
+• expand_as
+• movedim
+• narrow
+• permute
+• select
+• squeeze
+• transpose
+• t
+• T
+• H
+• mT
+• mH
+• real
+• imag
+• view_as_real
+• unflatten
+• unfold
+• unsqueeze
+• view
+• view_as
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 7
+
+
+
+===== Page 14 =====
+mcPyTorch 用户指南
+
+• unbind
+• split
+• hsplit
+• vsplit
+• tensor_split
+• split_with_sizes
+• swapaxes
+• swapdims
+• chunk
+• indices (sparse tensor only)
+• values (sparse tensor only)
+
+3.7 torch.amp
+支持
+
+3.8 torch.autograd
+支持
+
+3.9 torch.library
+支持
+
+3.10 torch.cuda
+3.10.1 cuda
+支持：
+• StreamContext
+• can_device_access_peer
+• current_blas_handle
+• current_device
+• current_stream
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 8
+
+
+
+===== Page 15 =====
+mcPyTorch 用户指南
+
+• default_stream
+• device
+• device_count
+• device_of
+• get_sync_debug_mode
+• init
+• ipc_collect
+• is_available
+• is_initialized
+• set_device
+• set_stream
+• set_sync_debug_mode
+• stream
+• synchronize
+• OutOfMemoryError
+部分支持：
+• get_arch_list
+返回 ['sm_80']。模拟 CUDA capability==8.0 时的行为。
+• get_device_capability
+返回 (8. 0)。模拟 CUDA capability==8.0 时的行为。
+• get_device_name
+返回 MXMACA 硬件相应设备名，而非 NVIDIA 设备名例如：NVIDIA A100‑PCIE‑40GB。
+• get_device_properties
+返回对应 CUDA 架构描述的 MXMACA 架构信息。
+• get_gencode_flags
+返回 "-gencode compute=compute_80,code=sm_80"。模拟 CUDA capability==8.0 时的行
+为。
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 9
+
+
+
+===== Page 16 =====
+mcPyTorch 用户指南
+
+3.10.2 Random Number Generator
+支持：
+• get_rng_state
+• get_rng_state_all
+• set_rng_state
+• set_rng_state_all
+• manual_seed
+• manual_seed_all
+• seed
+• seed_all
+• initial_seed
+
+3.10.3 Communication collectives
+支持：
+• comm.broadcast
+• comm.broadcast_coalesced
+• comm.reduce_add
+• comm.scatter
+• comm.gather
+
+3.10.4 Streams and events
+支持：
+• Stream
+• Event
+
+3.10.5 Memory management
+支持：
+• empty_cache
+• list_gpu_processes
+• mem_get_info
+• memory_stats
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 10
+
+
+
+===== Page 17 =====
+mcPyTorch 用户指南
+
+• memory_summary
+• memory_snapshot
+• memory_allocated
+• max_memory_allocated
+• reset_max_memory_allocated
+• memory_reserved
+• max_memory_reserved
+• set_per_process_memory_fraction
+• memory_cached
+• max_memory_cached
+• reset_max_memory_cached
+• reset_peak_memory_stats
+• caching_allocator_alloc
+• caching_allocator_delete
+• get_allocator_backend
+• change_current_allocator
+
+3.10.6 Tools Extension
+支持：
+• nvtx.mark
+• nvtx.range_push
+• nvtx.range_pop
+
+3.10.7 Jiterator (beta)
+不支持：
+• jiterator._create_jit_fn
+• jiterator._create_multi_output_jit_fn
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 11
+
+
+
+===== Page 18 =====
+mcPyTorch 用户指南
+
+3.11 torch.backends
+3.11.1 torch.backends.cuda
+支持：
+• torch.backends.cuda.is_built
+返回 True，表示 mcPyTorch 包含 MXMACA backends。
+• torch.backends.cuda.matmul.allow_tf32
+• torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction
+• torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction
+• torch.backends.cuda.cufft_plan_cache
+• torch.backends.cuda.math_sdp_enabled
+• torch.backends.cuda.enable_math_sdp
+• torch.backends.cuda.sdp_kernel
+
+3.11.2 torch.backends.cudnn
+支持：
+• torch.backends.cudnn.is_available
+• torch.backends.cudnn.enabled
+• torch.backends.cudnn.allow_tf32
+• torch.backends.cudnn.deterministic
+• torch.backends.cudnn.benchmark
+• torch.backends.cudnn.benchmark_limit
+• torch.backends.cudnn.version
+
+3.11.3 torch.backends.mps
+支持：
+• torch.backends.mps.is_available
+• torch.backends.mps.is_built
+
+注解: mcPyTorch 不包含 MPS backends，上述两个接口总是返回 False。
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 12
+
+
+
+===== Page 19 =====
+mcPyTorch 用户指南
+
+3.11.4 torch.backends.mkl
+支持：
+• torch.backends.mkl.is_available
+• torch.backends.mkl.verbose
+
+3.11.5 torch.backends.mkldnn
+支持：
+• torch.backends.mkldnn.is_available
+• torch.backends.mkldnn.verbose
+
+3.11.6 torch.backends.openmp
+支持：
+• torch.backends.openmp.is_available
+
+3.11.7 torch.backends.opt_einsum
+
+3.12 torch.distributed
+支持
+
+3.13 torch.distributions
+支持
+
+3.14 torch._dynamo
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 13
+
+
+
+===== Page 20 =====
+mcPyTorch 用户指南
+
+3.15 torch.fft
+支持
+
+3.16 torch.fx
+支持
+
+3.17 torch.jit
+支持
+
+3.18 torch.linalg
+支持
+
+3.19 torch.package
+支持
+
+3.20 torch.profiler
+支持
+
+3.21 torch.nn.init
+支持
+
+3.22 torch.onnx
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 14
+
+
+
+===== Page 21 =====
+mcPyTorch 用户指南
+
+3.23 torch.optim
+支持
+
+3.24 Complex Numbers
+支持
+
+3.25 DDP Communication Hooks
+支持
+
+3.26 torch.random
+支持
+
+3.27 torch.masked
+支持
+
+3.28 torch.nested
+支持
+
+3.29 torch.sparse
+支持
+
+3.30 torch.Storage
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 15
+
+
+
+===== Page 22 =====
+mcPyTorch 用户指南
+
+3.31 torch.testing
+支持
+
+3.32 torch.utils.benchmark
+支持
+
+3.33 torch.utils.bottleneck
+支持
+
+3.34 torch.utils.checkpoint
+支持
+
+3.35 torch.utils.cpp_extension
+支持
+
+注解: 编译环境需满足 GCC/G++ 9.0 或更高版本。
+
+3.36 torch.utils.data
+支持
+
+3.37 torch.utils.jit
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 16
+
+
+
+===== Page 23 =====
+mcPyTorch 用户指南
+
+3.38 torch.utils.model_zoo
+支持
+
+3.39 torch.utils.tensorboard
+支持
+
+3.40 Type Info
+支持
+
+3.41 torch.__config__
+支持
+
+3 功能支持
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 17
+
+
+
+===== Page 24 =====
+mcPyTorch 用户指南
+
+4 常用环境变量
+4.1 PYTORCH_DEFAULT_NCHW
+对于四维 Tensor，为获得更好的性能，mcPyTorch 在其从 CPU 向 device 侧搬运时会更改 layout 为
+torch.channels_last (NHWC)。该环境变量用于恢复官方默认行为，即搬运时不做额外的 layout 改变逻
+辑。
+
+注解: 偶然情况下，上述默认更改 layout 的转换可能因为 viewop 的使用引起以下报错：
+Runtime Error: view size is not compatible with input tensor's size and stride(.
+..). Use .reshape(...) instead.
+
+,→
+
+这 时 可 以 参 考 提 示 信 息 使 用 reshape 替 换 viewop； 也 可 设 置 export PYTORCH_DEFAULT_
+NCHW=1 恢复官方默认行为，避免这种报错。
+• 设置：export PYTORCH_DEFAULT_NCHW=1
+• 取消设置：unset PYTORCH_DEFAULT_NCHW
+示例：
+• 设置 unset PYTORCH_DEFAULT_NCHW，运行程序结果如下：
+>>> import torch
+>>> a = torch.rand(2,3,4,5).cuda()
+>>> a.shape
+torch.Size([2, 3, 4, 5])
+>>> a.stride()
+(60, 1, 15, 3)
+
+• 设置 export PYTORCH_DEFAULT_NCHW=1，运行程序结果如下：
+>>> import torch
+>>> a = torch.rand(2,3,4,5).cuda()
+>>> a.shape
+torch.Size([2, 3, 4, 5])
+>>> a.stride()
+(60, 20, 5, 1)
+
+4 常用环境变量
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 18
+
+
+
+===== Page 25 =====
+mcPyTorch 用户指南
+
+4.2 TORCH_ALLOW_TF32_CUBLAS_OVERRIDE
+torch.backends.cuda.matmul.allow_tf32 默 认 为 False。 设 置 该 环 境 变 量 时 控 制 torch.
+backends.cuda.matmul.allow_tf32 默认为 True。
+• 设置：export TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1
+• 取消设置：unset TORCH_ALLOW_TF32_CUBLAS_OVERRIDE
+
+4 常用环境变量
+
+沐曦专有信息
+
+OG‑23031‑020‑F5_V14 | 19
+
+
+

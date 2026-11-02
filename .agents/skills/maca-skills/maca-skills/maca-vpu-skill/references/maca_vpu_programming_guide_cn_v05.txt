@@ -1,0 +1,1522 @@
+===== Page 1 =====
+沐曦通用 GPU 与 MXMACA® 软件栈
+视频编解码 VPU 编程指南
+PG‑23005‑020‑F5_V05
+
+2026‑03‑27
+
+===== Page 2 =====
+声明
+版权所有 ©2023‑2026 沐曦集成电路（上海）股份有限公司。保留所有权利。
+本文档中呈现的信息属于沐曦集成电路（上海）股份有限公司和/或其附属公司（以下统称为“沐曦股
+份”），非经沐曦股份事先书面许可，任何实体或个人均不得获得本文档的副本，且无权以任何方式处理
+本文档，包括但不限于使用、复制、修改、合并、出版、发行、销售或传播本文档的部分或全部。
+本文档内容仅供参考，不提供任何形式的、明示或暗示的保证，包括但不限于对适销性、适用于任何目
+的和/或不侵权的保证。在任何情况下，沐曦股份均不对因本文档引起的、由本文档造成的、或与之相关
+的任何索赔、损害或其他责任负责。
+沐曦股份保留自行决定随时更改、修改、添加或删除本文档的部分或全部的权利。沐曦股份保留最终解
+释权。
+沐曦、MetaX 和其他沐曦图标是沐曦股份的商标。本文档中提及的所有其他商标和商品名称均为其各自
+所有者的财产。
+
+===== Page 3 =====
+视频编解码 VPU 编程指南
+
+目录
+1 概述
+
+1
+
+1.1 适用产品
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2 简介
+
+1
+2
+
+2.1 系统架构
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3 编程模型
+3.1 设备管理
+
+2
+3
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.1.1 查询设备信息 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.1.2 选择运行设备 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.1.3 初始化设备 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.2 内存管理
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.2.1 内存申请与释放 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+3
+
+3.2.2 内存拷贝 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+4
+
+4 视频编解码
+4.1 视频编码
+
+5
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+4.1.1 支持编码标准 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+4.1.2 编码流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+5
+
+4.1.3 编码输入内存类型 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+4.1.4 编码高级配置 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+4.1.5 代码示例 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+4.2 视频解码
+
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+4.2.1 支持解码标准 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+4.2.2 解码流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+4.2.3 解码输入内存类型 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+4.2.4 代码示例 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+4.3 多进程编解码 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+5 框架集成
+
+19
+
+5.1 FFmpeg . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+5.1.1 FFmpeg 编码流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+5.1.2 FFmpeg 解码流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+5.1.3 代码示例 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+6 附录
+6.1 调试信息
+
+27
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+
+6.2 术语/缩略语 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+
+PG‑23005‑020‑F5_V05
+
+沐曦股份专有信息
+
+i
+
+===== Page 4 =====
+视频编解码 VPU 编程指南
+
+图目录
+图 2.1
+
+系统架构 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+图 5.1
+
+FFmpeg 编码调用流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+
+图 5.2
+
+FFmpeg 解码调用流程 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+
+PG‑23005‑020‑F5_V05
+
+沐曦股份专有信息
+
+2
+
+ii
+
+===== Page 5 =====
+视频编解码 VPU 编程指南
+
+更新记录
+版本
+
+日期
+
+更新说明
+
+V05
+
+2026‑03‑27
+
+更新文档适用范围
+
+V04
+
+2024‑05‑07
+
+新增以下章节：
+4.3 多进程编解码
+
+V03
+
+2024‑03‑15
+
+新增曦云 ® 系列 GPU 产品信息
+更新以下章节：
+4.1.5 代码示例
+4.2.4 代码示例
+
+V02
+
+2023‑12‑29
+
+更新以下章节：
+4.1.4 编码高级配置
+4.1.5 代码示例
+4.2.2 解码流程
+5.1.1 FFmpeg 编码流程
+5.1.3 代码示例
+
+V01
+
+PG‑23005‑020‑F5_V05
+
+2023‑10‑16
+
+首次发布
+
+沐曦股份专有信息
+
+iii
+
+===== Page 6 =====
+视频编解码 VPU 编程指南
+
+1 概述
+本文档详细描述了使用沐曦通用 GPU 视频编解码 VPU 进行硬件加速的软件开发方法，旨在帮助开发人
+员利用沐曦通用 GPU 提供的计算资源，快速构建自己的应用。
+本文档主要适用于利用沐曦通用 GPU 视频编解码 VPU 进行开发的软件开发人员。
+
+1.1 适用产品
+本文档适用于沐曦 MXC500 系列产品：曦云 ® C500、C500X、C550、C550‑PL、C588，曦思 ® N260，曦
+索 ® X206。
+
+1 概述
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 1
+
+===== Page 7 =====
+视频编解码 VPU 编程指南
+
+2 简介
+2.1 系统架构
+沐曦通用 GPU 视频编解码 VPU 的系统整体架构如下图所示：
+
+图 2.1 系统架构
+MCRUNTIME：沐曦通用 GPU 用户接口 API，主要包括设备管理 API，事件管理 API，流管理 API，内存
+管理 API，模型推理 API，图像处理 API 以及视频处理 API 等
+MXCOMPUTE：沐曦通用 GPU UMD 运行时 API
+MXKW：与沐曦通用 GPU 驱动交互的 user‑mode API
+
+2 简介
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 2
+
+===== Page 8 =====
+视频编解码 VPU 编程指南
+
+3 编程模型
+3.1 设备管理
+一个服务器主机系统可以有多个设备，设备之间可以通过 PCIe 或者 MetaXLink 进行通信。沐曦通用
+GPU 提供了查询和管理设备的方法。通过这些方法，可选择合适的设备进行任务工作。
+本节主要介绍方法接口，具体示例代码，参见《沐曦通用 GPU 运行时 API 编程指南》。
+
+3.1.1 查询设备信息
+主 机 线 程 可 以 通 过 调 用 mcGetDeviceCount() 随 时 查 看 可 以 使 用 的 GPU 数 量， 并 通 过 调 用
+mcGetDeviceProperties() 查询每个设备的属性。
+
+3.1.2 选择运行设备
+主机线程可以通过调用 mcSetDevice() 选择要执行操作的设备。在当前设置的设备上进行设备内存分
+配和内核启动；创建与当前设置的设备相关联的流和事件。如果未调用 mcSetDevice() ，则当前设备
+为设备 0。
+
+3.1.3 初始化设备
+当主机线程调用 mcDeviceReset() 时，会破坏主机线程当前操作设备（即选择运行设备中定义的当前
+设备）的主要上下文。将此设备作为当前设备的任何主机线程，进行下一次运行时函数调用时，将为此
+设备创建新的主要上下文。
+
+3.2 内存管理
+沐曦通用 GPU 内存可以分为主机系统内存（system memory）和设备内存（device memory）。
+
+3.2.1 内存申请与释放
+申请系统内存时，使用 mcMallocHost() API。
+mcMallocHost(void **ptr, size_t sizeBytes, unsignet int flags)
+
+当需要分配设备内存时：
+1. 通过 mcSetDevice(deviceId) API 选择需要分配内存的设备，若不显示指定设备，则默认分配到
+deviceId=0。
+
+3 编程模型
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 3
+
+===== Page 9 =====
+视频编解码 VPU 编程指南
+
+2. 通过 mcMalloc(void **ptr,size_t sizeBytes) API 分配设备内存。使用上述接口分配出来
+的内存均为 SVM 内存，即设备和 CPU 均可以访问。
+系统内存和设备内存的释放分别使用 mcFreeHost(void *ptr) 和 mcFree(void *ptr) 。
+
+3.2.2 内存拷贝
+沐曦通用 GPU 支持系统内存与设备内存之间进行拷贝，或者设备内存之间以及系统内存之间拷贝。内存
+拷贝分为两种类型：阻塞拷贝与异步拷贝。
+• 阻塞拷贝与 glibc 提供的 memcpy 类似，可以使用 mcMemcpy() API，直到全部数据拷贝完成，该 API
+才会返回。
+• 异步拷贝依赖于流，异步拷贝将拷贝任务放到流队列后，API 直接返回，需要用户通过流机制查询是
+否执行完成。异步拷贝使用 mcMemcpyAsync() APl。
+
+3 编程模型
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 4
+
+===== Page 10 =====
+视频编解码 VPU 编程指南
+
+4 视频编解码
+4.1 视频编码
+4.1.1 支持编码标准
+支持以下格式视频编码：
+• HEVC (H.265)
+Main Profile, Level 5.1, High Tier
+Main 10 Profile, Level 5.1, High Tier
+Main Still Picture Profile, Level 5.1, High Tier
+• AVC (H.264)
+Baseline Profile, Levels 6.2
+Main Profile, Levels 6.2
+High Profile, Levels 6.2
+High 10 Profile, Levels 6.2
+• JPEG
+
+4.1.2 编码流程
+1. 调用 mcInit API 进行设备初始化。
+2. 调用 mcSetDevice API 选择合适的设备。
+3. 执行以下命令，声明一个编码器资源对象并调用 mcVpueOpen API 初始化编码器资源。
+mcVPUInst encInst;
+mcVpueOpen(&encInst);
+
+4. 使用 mcVpueCtrl API 配置编码参数。
+mcVpueCtrl API 提 供 了 丰 富 的 控 制 编 码 器 功 能， 使 用 mcSetEncAll 参 数 携 带
+mcVPUEncParamterType 结构体来配置编码器。代码示例如下：
+mcVPUEncParamterType cfg;
+memset(&cfg, 0, sizeof(mcVPUEncParamterType )); // 配 置 清 零
+cfg.code_type = mcVpuH264; //配 置 编 码 标 准 为h264
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 5
+
+===== Page 11 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+cfg.width = 1920; //配 置 原 始 图 片 宽
+cfg.height = 1080; // 配 置 原 始 图 片 高
+cfg.pixfmt = mcEncYuv420Planar; //配 置 原 始 图 片 yuv格 式 或 rgb格 式
+mcVpueCtrl(encInst, mcSetEncAll, (void*)&cfg);
+
+5. 调用 mcVpuePutFrame API 将原始数据发送到编码器开始编码。
+在 MCRUNTIME 中，原始数据和编码后数据都使用 mcVpuFrameInfo 结构体表示。调用时需要确保
+mcVpuFrameInfo 结构体中的 addr 指针指向有效的原始数据，len 等于有效的一帧数据长度。
+调用时，mcVpuFrameInfo 结构体中的 addr 指针由用户负责申请和释放。
+6. 调用 mcVpueGetFrame API 来获取编码后数据。
+编码后数据保存在 mcVpuFrameInfo 结构体中的 addr 指向的内存中，长度信息在 len 成员中。
+调用 mcVpueGetFrame 时，mcVpuFrameInfo 中的内存由编码器申请，需要用户在使用后调用
+mcVpueCtrl API 携带 mcFreeOutputFrame 参数释放该帧内存。
+7. 调用 mcVpuePutFrame API 携带 0 长度的一帧输入数据，表示输入结束。
+8. 调用 mcVpueGetFrame API，当函数返回 mcSuccess 且获取到 0 长度的输出帧时，表示编码已经
+结束。
+9. 调用 mcVpueClose API 关闭编码器内部资源。
+
+4.1.3 编码输入内存类型
+编码数据结构中，用 mcVpuMemType 枚举类型表示视频数据的存储位置和类型，具体的定义如下：
+typedef enum {
+mcMemHost, //存 储 在 主 机 内 存 的 数 据
+mcMemDevice, //存 储 在 设 备 内 存 的 数 据
+mcHost3Plane, //存 储 在 主 机 内 存 且 用3 个 地 址 分 开 存 储 yuv通 道 数 据
+mcDevice3Plane, //存 储 在 设 备 内 存 且 用 3 个 地 址 分 开 存 储 yuv通 道 数 据
+mcMemMappedHost,//存 储 在 主 机 和 设 备 都 能 访 问 的 地 址 的 数 据
+} mcVpuMemType;
+
+帧数据结构体 mcVpuFrameInfo 含有 mcVpuMemType mem_type 成员，表示当前帧数据存储和布局
+类型。编程时需选择正确的内存类型且使用对应的地址和长度成员变量。
+• 当帧内存类型为以下 3 种时，mcVpuFrameInfo 中的 addr 和 len 分别为数据的有效地址和长度：
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 6
+
+===== Page 12 =====
+视频编解码 VPU 编程指南
+
+– mcMemHost
+– mcMemDevice
+– mcMemMappedHost
+• 当帧内存类型为以下 2 种时，mcVpuFrameInfo 中的 data[3] 和 line_size[3] 分别为 y/u/v 通
+道的数据地址和数据长度：
+– mcHost3Plane
+– mcDevice3Plane
+
+4.1.4 编码高级配置
+在初始化编码器后，通过调用 mcVpueCtrl API 携带 mcSetEncAll 、mcVPUEncParamterType 类型
+参数来配置编码器。编码器主要有以下配置项：
+• GoPSize：配置 Group of Pictures 大小
+通常，一个 GoPSize 的第一帧编码为关键帧。
+• rc_mode：配置码率控制模式
+SDK 编码器支持 4 种码率控制模式：CBR，VBR，CRF 和 CQP 模式。
+配置 CBR 或 VBR 码率控制模式时，需要配置合适的目标码率（Bps）
+；配置 CRF 模式时即开启 2 pass
+编码，可以同时配置 lookaheadDepth 选择合适的 Lookahead Frames；配置 CQP 模式时，需要配
+置 rc_val，固定 QP 的值即等于 rc_val。
+• qpmin qpmax：影响编码后的图片清晰度和码率大小
+正常编码情况下，qpmin qpmax 需要配置成 0。如果需要调整 QP 范围，可以配置为合适的值。
+• preset：预设编码
+编码器支持预设 preset 为 6 种模式：mcEncVeryFaster，mcEncFaster，mcEncFast，mcEncMedium，
+mcEncSlow 和 mcEncSlower。
+• ROI：每帧 ROI 配置，每帧图片都可以最多设置 8 个感兴趣区域。
+ROI 信息保存在 mcVpuFrameInfo 结构体的 ROI 数组内，随 mcVpuePutFrame API 的调用告知编码
+器。设置 ROI 时需要设置 mcVpuFrameInfo 结构体中的 roi_changed 为 mcTrue ，并且填充 ROI
+数组内的坐标信息和 QP 值。
+• 设置特定帧编码为关键帧
+如 果 需 要 把 某 一 帧 原 始 数 据 编 码 为 关 键 帧， 只 需 在 调 用 mcVpuePutFrame API 前， 配 置
+mcVpuFrameInfo 结构体参数内的 IsIDR 成员为 1。
+• Bps：配置目标码率
+当 rc_mode 配置为 CBR 或 VBR 模式时，需要设置合理的目标码率，0 表示自适应。
+• frame_order_type：配置帧顺序类型
+例如，配置 IPB 帧编码顺序类型：
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 7
+
+===== Page 13 =====
+视频编解码 VPU 编程指南
+
+– 0 表示内部自适应；
+– 1 表示第一帧为 I 帧，后续帧为 P 帧；
+– 1pass 时，2 ‑ 8 表示第一帧为 I 帧，第二帧为 P 帧，后续为 frame_order_type-1 个 B 帧，如此
+循环。
+• lookaheadDepth：配置前向预测深度
+2pass 编码时，可以配置 lookaheadDepth 前向预测深度。在 CBR 或 VBR 模式下，preset 大于
+mcEncFaster，内部开启 2pass 编码；CRF 模式下默认开启 2pass 编码。
+• svc_layers：配置 svc 多层编码
+编码器支持 svc 多层编码，目前只开放编码层数配置，通过 svc_layers 来配置编码层数。
+• ten_bit_depth_output：控制输出帧像素深度
+0 表示输出 8‑bit，1 表示输出 10‑bit。
+• disable_sps_pps：控制编码器是否输出 SPS、PPS 帧
+0 表示输出，1 表示不输出。
+• disable_sei：控制编码器是否输出 SEI 帧
+0 表示输出，1 表示不输出。
+
+4.1.5 代码示例
+示例 1
+基础编码，代码示例如下：
+#include <stdio.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include <malloc.h>
+#include "mcr/mc_type.h"
+#include "mcr/mc_vpu_api.h"
+#include "mcr/mc_runtime_api.h"
+int main(int argc, char** argv)
+{
+mcInit(0);
+mcSetDevice(0);
+mcVPUInst inst;
+mcVPUEncParamterType cfg;
+mcVpuFrameInfo input_frame, output_frame;
+char* input_file = "demo.yuv";
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 8
+
+===== Page 14 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+char* output_file = "out.h264";
+mcVpueOpen(&inst);
+memset(&cfg, 0, sizeof(mcVPUEncParamterType));
+memset(&input_frame, 0, sizeof(mcVpuFrameInfo));
+cfg.width = 320;
+cfg.height = 480;
+cfg.code_type = mcVpuH264;
+mcVpueCtrl(inst, mcSetEncAll, (void*)&cfg);
+int frame_size = cfg.width * cfg.height * 3 / 2;
+int infd = open(input_file, O_RDWR);
+int outfd = open(output_file, O_RDWR|O_CREAT|O_TRUNC, 0644);
+input_frame.addr = (uint8_t*)malloc(frame_size);
+int readed, get_frame;
+while((readed = read(infd, input_frame.addr, frame_size)) > 0) {
+input_frame.len = readed;
+mcVpuePutFrame(inst, &input_frame, NULL);
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+}
+}
+input_frame.len = 0;
+mcVpuePutFrame(inst, &input_frame, NULL);
+do {
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+} else if (get_frame && !output_frame.len) {
+break;
+} else {
+usleep(100);
+}
+} while (1);
+free(input_frame.addr);
+mcVpueClose(inst);
+mcDeviceDestroy();
+close(infd);
+close(outfd);
+}
+
+示例 2
+ROI 编码，代码示例如下：
+#include <stdio.h>
+#include <sys/types.h>
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 9
+
+===== Page 15 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include <malloc.h>
+#include "mcr/mc_type.h"
+#include "mcr/mc_vpu_api.h"
+#include "mcr/mc_runtime_api.h"
+void set_default_roi(mcVpuFrameInfo* frame)
+{
+frame->roi_changed = mcFalse;
+for(int i = 0; i < 8; i++) {
+frame->roi[i].roiAreaBottom = -255;
+frame->roi[i].roiAreaRight = -255;
+frame->roi[i].roiAreaTop = -255;
+frame->roi[i].roiAreaLeft = -255;
+frame->roi[i].roiQp = -1;
+frame->roi[i].roiDeltaQp = 0;
+}
+}
+int main(int argc, char** argv)
+{
+mcInit(0);
+mcSetDevice(0);
+mcVPUInst inst;
+mcVPUEncParamterType cfg;
+mcVpuFrameInfo input_frame, output_frame;
+char* input_file = "demo.yuv";
+char* output_file = "out.h264";
+mcVpueOpen(&inst);
+memset(&cfg, 0, sizeof(mcVPUEncParamterType));
+memset(&input_frame, 0, sizeof(mcVpuFrameInfo));
+cfg.width = 320;
+cfg.height = 480;
+cfg.code_type = mcVpuH264;
+mcVpueCtrl(inst, mcSetEncAll, (void*)&cfg);
+int frame_size = cfg.width * cfg.height * 3 / 2;
+int infd = open(input_file, O_RDWR);
+int outfd = open(output_file, O_RDWR|O_CREAT|O_TRUNC, 0644);
+input_frame.addr = (uint8_t*)malloc(frame_size);
+set_default_roi(&input_frame);
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 10
+
+===== Page 16 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+int readed, get_frame;
+while((readed = read(infd, input_frame.addr, frame_size)) > 0) {
+input_frame.len = readed;
+input_frame.roi_changed = mcTrue;
+input_frame.roi[1].roiAreaBottom = 60; // here you can change every frame’s
+,→
+
+roi area
+input_frame.roi[1].roiAreaRight = 60;
+input_frame.roi[1].roiAreaTop = 0;
+input_frame.roi[1].roiAreaLeft = 0;
+input_frame.roi[1].roiQp = 47;
+input_frame.roi[1].roiDeltaQp = 0;
+mcVpuePutFrame(inst, &input_frame, NULL);
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+}
+}
+input_frame.len = 0;
+mcVpuePutFrame(inst, &input_frame, NULL);
+do {
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+} else if (get_frame && !output_frame.len) {
+break;
+} else {
+usleep(100);
+}
+} while (1);
+free(input_frame.addr);
+mcVpueClose(inst);
+mcDeviceDestroy();
+close(infd);
+close(outfd);
+
+}
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 11
+
+===== Page 17 =====
+视频编解码 VPU 编程指南
+
+示例 3
+Lookahead 编码，代码示例如下：
+#include <stdio.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include <malloc.h>
+#include "mcr/mc_type.h"
+#include "mcr/mc_vpu_api.h"
+#include "mcr/mc_runtime_api.h"
+int main(int argc, char** argv)
+{
+mcInit(0);
+mcSetDevice(0);
+mcVPUInst inst;
+mcVPUEncParamterType cfg;
+mcVpuFrameInfo input_frame, output_frame;
+char* input_file = "demo.yuv";
+char* output_file = "out.h264";
+mcVpueOpen(&inst);
+memset(&cfg, 0, sizeof(mcVPUEncParamterType));
+memset(&input_frame, 0, sizeof(mcVpuFrameInfo));
+cfg.width = 320;
+cfg.height = 480;
+cfg.code_type = mcVpuH264;
+cfg.preset = mcEncFast;
+cfg.lookaheadDepth=10;
+//mcEncFaster 、mcEncFast for h264.
+//mcEncFaster 、mcEncFast 、mcEncMedium、mcEncSlow
+//mcEncSlower for hevc.
+mcVpueCtrl(inst, mcSetEncAll, (void*)&cfg);
+int frame_size = cfg.width * cfg.height * 3 / 2;
+int infd = open(input_file, O_RDWR);
+int outfd = open(output_file, O_RDWR|O_CREAT|O_TRUNC, 0644);
+input_frame.addr = (uint8_t*)malloc(frame_size);
+input_frame.roi_changed = mcFalse;
+int readed, get_frame;
+while((readed = read(infd, input_frame.addr, frame_size)) > 0) {
+input_frame.len = readed;
+mcVpuePutFrame(inst, &input_frame, NULL);
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 12
+
+===== Page 18 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+}
+}
+input_frame.len = 0;
+mcVpuePutFrame(inst, &input_frame, NULL);
+do {
+get_frame = !mcVpueGetFrame(inst, &output_frame, NULL);
+if (get_frame && (output_frame.len > 0)) {
+write(outfd, output_frame.addr, output_frame.len);
+mcVpueCtrl(inst, mcFreeOutputFrame, (void*)&output_frame);
+} else if (get_frame && !output_frame.len) {
+break;
+} else {
+usleep(100);
+}
+} while (1);
+free(input_frame.addr);
+mcVpueClose(inst);
+mcDeviceDestroy();
+close(infd);
+close(outfd);
+}
+
+4.2 视频解码
+4.2.1 支持解码标准
+支持以下格式视频解码：
+• HEVC (H.265)
+• AVC (H.264)
+• AV1
+• AVS2
+• JPEG
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 13
+
+===== Page 19 =====
+视频编解码 VPU 编程指南
+
+4.2.2 解码流程
+1. 调用 mcInit API 初始化设备。
+2. 调用 mcSetDevice API 设置 device ID。
+3. 使用解码具体功能相关 API，如 mcVpudOpen 和 mcVpudClose 等。
+4. 销毁设备任务记录。
+全部任务完成后，调用 mcDeviceDestroy() API 反初始化。
+
+4.2.3 解码输入内存类型
+解码数据结构中，用 mcVpuMemType 枚举类型表示视频数据的存储位置和类型，具体的定义如下：
+typedef enum {
+mcMemHost, //存 储 在 主 机 内 存 的 数 据
+mcMemDevice, //存 储 在 设 备 内 存 的 数 据
+mcHost3Plane, //存 储 在 主 机 内 存 且 用3 个 地 址 分 开 存 储 yuv通 道 数 据
+mcDevice3Plane, //存 储 在 设 备 内 存 且 用 3 个 地 址 分 开 存 储 yuv通 道 数 据
+mcMemMappedHost,//存 储 在 主 机 和 设 备 都 能 访 问 的 地 址 的 数 据
+} mcVpuMemType;
+
+帧数据结构体 mcVpuFrameInfo 含有 mcVpuMemType mem_type 成员，表示当前帧数据存储和布局
+类型。编程时需选择正确的内存类型且使用对应的地址和长度成员变量。
+• 当帧内存类型为以下 3 种时，mcVpuFrameInfo 中的 addr 和 len 分别为数据的有效地址和长度：
+– mcMemHost
+– mcMemDevice
+– mcMemMappedHost
+• 目前解码暂不支持 mcHost3Plane 和 mcDevice3Plane。
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 14
+
+===== Page 20 =====
+视频编解码 VPU 编程指南
+
+4.2.4 代码示例
+视频解码代码示例如下：
+#include "mcr/mc_type.h"
+#include "mcr/mc_vpu_api.h"
+#include "mcr/mc_runtime_api.h"
+mcError_t decTestCase(void *arg)
+{
+char file_output[256] = {0};
+time_t timep;
+tm *p;
+int fp, fp_w;
+uint8_t *packet_buffer;
+uint32_t packet_size = BUFFER_SIZE;
+mcVPUInst inst;
+mcVpuFrameInfo frame;
+mcVPUDecParameterType config;
+uint32_t strm_read_len,hbm_size;
+uint32_t closed_flag = 0, send_buffer_count = 0, rece_buffer_count = 0, read_
+,→
+
+flag = 0;
+CaseParam *param = (CaseParam *)arg;
+char *file_name = (char *)(param->file);
+fp = open(file_name, O_RDONLY);
+if (fp == -1) {
+printf("Unable to open input file: %s\n", file_name);
+return mcError;
+}
+if (flock(fp, LOCK_SH) < 0) {
+printf("flock failed file: %s\n", file_name);
+return mcError;
+}
+time(&timep);
+p = gmtime(&timep);
+sprintf(file_output, "%s.%d_%02d%02d_%02d_%02d_case%d.yuv", file_name, 1900 + p-
+
+,→
+
+>tm_year, 1 + p->tm_mon, p->tm_mday,
+8 + p->tm_hour, p->tm_min, param->case_id);
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 15
+
+===== Page 21 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+fp_w = open(file_output, O_RDWR|O_CREAT, 0666);
+if (fp_w == -1) {
+printf("Unable to open fp_w\n");
+return mcError;
+}
+// step1: open vpu
+mcVpudOpen(&inst);
+// step2: config
+if (NULL != strstr(file_name, "264")) {
+config.code_type = mcVpuH264;
+} else if (NULL != strstr(file_name, "hevc")) {
+config.code_type = mcVpuHevc;
+} else if (NULL != strstr(file_name, "ivf")) {
+config.code_type = mcVpuAv1;
+} else if (NULL != strstr(file_name, "avs")) {
+config.code_type = mcVpuAvs2;
+} else {
+config.code_type = mcVpuJpeg;
+}
+printf("DEBUG PRINT ==============> code type:%d\n", config.code_type);
+if (mcVpuJpeg == config.code_type) {
+struct stat statbuff;
+if (fstat(fp, &statbuff) < 0) {
+printf("Unable to get file stat\n");
+return mcError;
+}
+packet_size = statbuff.st_size;
+packet_buffer = (uint8_t *)malloc(packet_size);
+} else {
+packet_buffer = (uint8_t *)malloc(packet_size);
+}
+config.pp_planar_flag = mcDecPpPlanarYuv420;
+config.pic_num = 0;
+config.output_dma_copy = mcTrue;
+mcVpudCtrl(inst, mcSetDecAll, (void *)&config);
+// step3: send & receive frames
+while (1) {
+if(!closed_flag) {
+strm_read_len = read(fp, packet_buffer, packet_size);
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 16
+
+===== Page 22 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+if (strm_read_len) {
+frame.addr = packet_buffer;
+frame.len = strm_read_len;
+frame.type = mcPacketType;
+frame.mem_type = mcMemHost;
+mcVpudPutFrame(inst, &frame, NULL);
+} else {
+// step4: ask codec to stop after finishing decoding all frames
+mcVpudCtrl(inst, mcStopCodecWhenFinish, NULL);
+closed_flag = 1;
+}
+}
+do {
+mcVpudGetFrame(inst, &frame, NULL);
+if (frame.len > 0) {
+if(read_flag == 0)
+{
+read_flag = 1;
+mcVpudCtrl(inst, mcGetHbmSizeKbyte, &hbm_size);
+}
+if (config.output_dma_copy) {
+if (write(fp_w, frame.addr, frame.len) == -1) {
+perror("write error\n");
+return mcError;
+}
+} else {
+if (write(fp_w, frame.lu_addr, frame.lu_len) == -1 || write(fp_w,
+,→
+
+frame.ch_addr, frame.ch_len) == -1) {
+perror("write error\n");
+return mcError;
+}
+}
+//need to free frame
+mcVpudCtrl(inst, mcFreeOutputFrame, (void *)&frame);
+printf("**************************************receive buffer_count =
+
+,→
+
+%d[%d]\n", rece_buffer_count++,
+frame.len);
+if ((0 == closed_flag) && ((rece_buffer_count >= config.pic_num) &&
+
+,→
+
+(config.pic_num > 0))) {
+printf("stop \n");
+// step4: ask codec to stop after finishing decoding all frames
+mcVpudCtrl(inst, mcStopCodecWhenFinish, NULL);
+(下页继续)
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 17
+
+===== Page 23 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+}
+usleep(10 * 1000);
+} else {
+if (mcVpuTaskEnd == frame.task_status) {
+goto TASK_STOP;
+}
+}
+} while (frame.len > 0);
+}
+TASK_STOP:
+// step5: close vpu
+mcVpudClose(inst);
+close(fp);
+close(fp_w);
+printf("decTestCase_H264 [%s] end\n", file_output);
+return mcSuccess;
+}
+
+4.3 多进程编解码
+VPU 编解码最高可支持 128 进程同时工作，使用多进程时需要设置以下环境变量：
+export DYNAMIC_QUEUE_SCHEDULE=1
+export QUEUE_MONITOR_TIME=100
+export DYNAMIC_QUEUE_SCHEDULE_MONITOR_CYCLE=100
+export DYNAMIC_QUEUE_SCHEDULE_FORCE_DESTROY=400
+export DYNAMIC_QUEUE_SCHEDULE_FORCE_HOLD=0
+
+4 视频编解码
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 18
+
+===== Page 24 =====
+视频编解码 VPU 编程指南
+
+5 框架集成
+5.1 FFmpeg
+基于 FFmpeg 在多媒体领域的广泛应用和用户的开发需求，沐曦通用 GPU 支持将 MCRUNTIME 中 VPU
+和 G2D 集成到 FFmpeg 中，并选取 FFmpeg4.3 作为集成的基线。
+
+5.1.1 FFmpeg 编码流程
+FFmpeg 编码调用流程如下图所示：
+
+图 5.1 FFmpeg 编码调用流程
+1. avcodec_find_encoder_by_name ：通过编码器的名称找到对应的编码器。
+FFmpeg 支持 H264、HEVC 和 JPEG 三种编码器，分别对应名称为：h264_mxenc、hevc_mxenc 和
+mjpeg_mxenc。用户只需要输入这些名字就可以找到对应的编码器。
+2. avcodec_alloc_context3 ：获取编解码器上下文信息。
+3. av_hwdevice_ctx_create ：初始化相关硬件设备，只需要输入硬件名称 mx 就可以初始化硬件
+设备。
+4. avcodec_open2 ：调用 Init 函数，初始化编码器。
+5. avcodec_send_frame ：将需要编码的 Frame 数据发送到 FFmpeg 编码队列中。
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 19
+
+===== Page 25 =====
+视频编解码 VPU 编程指南
+
+6. avcodec_receive_packet ：从成功编码的包队列中获取一帧 Packet 数据。
+7. av_free ：释放编码器。
+
+5.1.2 FFmpeg 解码流程
+FFmpeg 解码调用流程如下图所示：
+
+图 5.2 FFmpeg 解码调用流程
+1. av_register_all ：注册所有 codec。最新发布的 FFmpeg 中不需要调用此函数。
+2. avformat_open_input ：初始化参数结构体，输入数据协议的识别（通过文件名后缀或读取文件
+头的数据进行比对）
+。
+3. avformat_find_stream_info ：读取一些包的内容，然后从中提取流信息。
+4. avcodec_find_decoder_by_name ：通过解码器的名称找到对应的解码器。
+FFmpeg 支持 H264、HEVC、AV1、AVS2 和 JPEG 五种解码器，分别对应名称为：h264_mxvid、
+hevc_mxvid、av1_mxvid、avs2_mxvid 和 mjpeg_mxvid。下方代码示例会自动设置解码器名称，
+并找到对应的解码器。
+5. avcodec_alloc_context3 ：获取编解码器上下文信息。
+6. av_hwdevice_ctx_create ：初始化相关硬件设备，只需要输入硬件名称 mx 就可以初始化硬件
+设备。
+7. avcodec_open2 ：调用 Init 函数，初始化编解码。
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 20
+
+===== Page 26 =====
+视频编解码 VPU 编程指南
+
+8. av_read_frame ：获取一帧解码码流。
+9. avcodec_send_packet ：发送包数据到 FFmpeg 解码队列中。
+10. avcodec_receive_frame ：从成功解码的帧队列中获取一帧 Frame 数据。
+11. av_free ：释放解码器。
+
+5.1.3 代码示例
+FFmpeg 解码代码如下所示：
+#include <stdio.h>
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/pixdesc.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/opt.h>
+#include <libavutil/avassert.h>
+#include <libavutil/imgutils.h>
+static AVBufferRef *hw_device_ctx = NULL;
+static enum AVPixelFormat hw_pix_fmt;
+static FILE *output_file = NULL;
+static int hw_decoder_init(AVCodecContext *ctx, const enum AVHWDeviceType type)
+{
+int err = 0;
+if ((err = av_hwdevice_ctx_create(&hw_device_ctx, type, NULL, NULL, 0)) < 0) {
+fprintf(stderr, "Failed to create specified HW device.\n");
+return err;
+}
+ctx->hw_device_ctx = av_buffer_ref(hw_device_ctx);
+return err;
+}
+static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum
+,→
+
+AVPixelFormat *pix_fmts)
+
+{
+const enum AVPixelFormat *p;
+for (p = pix_fmts; *p != -1; p++) {
+if (*p == hw_pix_fmt)
+return *p;
+}
+fprintf(stderr, "Failed to get HW surface format.\n");
+return AV_PIX_FMT_NONE;
+}
+(下页继续)
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 21
+
+===== Page 27 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+static int decode_write(AVCodecContext *avctx, AVPacket *packet)
+{
+AVFrame *frame = NULL, *sw_frame = NULL;
+AVFrame *tmp_frame = NULL;
+uint8_t *buffer = NULL;
+int size;
+int ret = 0;
+ret = avcodec_send_packet(avctx, packet);
+if (ret < 0) {
+fprintf(stderr, "Error during decoding\n");
+return ret;
+}
+while (1) {
+if (!(frame = av_frame_alloc()) || !(sw_frame = av_frame_alloc())) {
+fprintf(stderr, "Can not alloc frame\n");
+ret = AVERROR(ENOMEM);
+goto fail;
+}
+ret = avcodec_receive_frame(avctx, frame);
+if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+av_frame_free(&frame);
+av_frame_free(&sw_frame);
+return 0;
+} else if (ret < 0) {
+fprintf(stderr, "Error while decoding\n");
+goto fail;
+}
+if (frame->format == hw_pix_fmt) {
+/* retrieve data from GPU to CPU */
+if ((ret = av_hwframe_transfer_data(sw_frame, frame, 0)) < 0) {
+fprintf(stderr, "Error transferring the data to system memory\n");
+goto fail;
+}
+tmp_frame = sw_frame;
+} else
+tmp_frame = frame;
+size = av_image_get_buffer_size(tmp_frame->format, tmp_frame->width, tmp_
+,→
+
+frame->height, 1);
+(下页继续)
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 22
+
+===== Page 28 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+buffer = av_malloc(size);
+if (!buffer) {
+fprintf(stderr, "Can not alloc buffer\n");
+ret = AVERROR(ENOMEM);
+goto fail;
+}
+ret = av_image_copy_to_buffer(buffer, size, (const uint8_t * const *)tmp_
+,→
+
+frame->data,
+(const int *)tmp_frame->linesize, tmp_frame->
+
+,→
+
+format,
+tmp_frame->width, tmp_frame->height, 1);
+if (ret < 0) {
+fprintf(stderr, "Can not copy image to buffer\n");
+goto fail;
+}
+if ((ret = fwrite(buffer, 1, size, output_file)) < 0) {
+fprintf(stderr, "Failed to dump raw data.\n");
+goto fail;
+}
+fail:
+av_frame_free(&frame);
+av_frame_free(&sw_frame);
+av_freep(&buffer);
+if (ret < 0)
+return ret;
+}
+
+}
+int main(int argc, char *argv[])
+{
+AVFormatContext *input_ctx = NULL;
+int video_stream, ret;
+AVStream *video = NULL;
+AVCodecContext *decoder_ctx = NULL;
+AVCodec *decoder = NULL;
+AVPacket packet;
+const char *hwdevice = "";
+(下页继续)
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 23
+
+===== Page 29 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+enum AVHWDeviceType type;
+int i;
+if (argc < 4) {
+fprintf(stderr, "Usage: %s <device type> <input file> <output file>\n",
+,→
+
+argv[0]);
+// example: xx metax input.mp4 out.yuv xx 是 程 序 名
+return -1;
+}
+type = av_hwdevice_find_type_by_name(argv[1]);
+if (type == AV_HWDEVICE_TYPE_NONE) {
+fprintf(stderr, "Device type %s is not supported.\n", argv[1]);
+fprintf(stderr, "Available device types:");
+while((type = av_hwdevice_iterate_types(type)) != AV_HWDEVICE_TYPE_NONE)
+fprintf(stderr, " %s", av_hwdevice_get_type_name(type));
+fprintf(stderr, "\n");
+return -1;
+}
+/* open the input file */
+if (avformat_open_input(&input_ctx, argv[2], NULL, NULL) != 0) {
+fprintf(stderr, "Cannot open input file '%s'\n", argv[2]);
+return -1;
+}
+if (avformat_find_stream_info(input_ctx, NULL) < 0) {
+fprintf(stderr, "Cannot find input stream information.\n");
+return -1;
+}
+/* find the video stream information */
+ret = av_find_best_stream(input_ctx, AVMEDIA_TYPE_VIDEO, -1, -1, &decoder, 0);
+if (ret < 0) {
+fprintf(stderr, "Cannot find a video stream in the input file\n");
+return -1;
+}
+video_stream = ret;
+switch (decoder->id) {
+case AV_CODEC_ID_H264:
+hwdevice = "h264_mxvid";
+(下页继续)
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 24
+
+===== Page 30 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+break;
+case AV_CODEC_ID_HEVC:
+hwdevice = "hevc_mxvid";
+break;
+case AV_CODEC_ID_MJPEG:
+hwdevice = "mjpeg_mxvid";
+break;
+case AV_CODEC_ID_AVS2:
+hwdevice = "avs2_mxvid";
+break;
+case AV_CODEC_ID_AV1:
+hwdevice = "av1_mxvid";
+break;
+default:
+break;
+}
+if(strlen(hwdevice)){
+decoder = avcodec_find_decoder_by_name(hwdevice);
+fprintf(stderr, "Decoder %s find device type %s.\n", hwdevice, av_hwdevice_
+,→
+
+get_type_name(type));
+}
+for (i = 0;; i++) {
+const AVCodecHWConfig *config = avcodec_get_hw_config(decoder, i);
+if (!config) {
+fprintf(stderr, "Decoder %s does not support device type %s.\n",
+decoder->name, av_hwdevice_get_type_name(type));
+return -1;
+}
+if (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX && config->
+
+,→
+
+device_type == type) {
+hw_pix_fmt = config->pix_fmt;
+break;
+}
+}
+if (!(decoder_ctx = avcodec_alloc_context3(decoder)))
+(下页继续)
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 25
+
+===== Page 31 =====
+视频编解码 VPU 编程指南
+
+(续上页)
+
+return AVERROR(ENOMEM);
+video = input_ctx->streams[video_stream];
+if (avcodec_parameters_to_context(decoder_ctx, video->codecpar) < 0)
+return -1;
+decoder_ctx->get_format = get_hw_format;
+if (hw_decoder_init(decoder_ctx, type) < 0)
+return -1;
+if ((ret = avcodec_open2(decoder_ctx, decoder, NULL)) < 0) {
+fprintf(stderr, "Failed to open codec for stream #%u\n", video_stream);
+return -1;
+}
+/* open the file to dump raw data */
+output_file = fopen(argv[3], "w+");
+/* actual decoding and dump the raw data */
+while (ret >= 0) {
+if ((ret = av_read_frame(input_ctx, &packet)) < 0)
+break;
+if (video_stream == packet.stream_index)
+ret = decode_write(decoder_ctx, &packet);
+av_packet_unref(&packet);
+}
+/* flush the decoder */
+packet.data = NULL;
+packet.size = 0;
+ret = decode_write(decoder_ctx, &packet);
+av_packet_unref(&packet);
+if (output_file)
+fclose(output_file);
+avcodec_free_context(&decoder_ctx);
+avformat_close_input(&input_ctx);
+av_buffer_unref(&hw_device_ctx);
+return 0;
+}
+
+5 框架集成
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 26
+
+===== Page 32 =====
+视频编解码 VPU 编程指南
+
+6 附录
+6.1 调试信息
+通过环境变量 VPU_LOG_LEVEL 设置日志输出等级，可选等级如下：
+• 0：关闭日志输出
+• 1：仅打印 error 级别日志
+• 2：输出 warning 及 error 级别日志
+• 3：输出 information、warning 及 error 级别日志
+• 4：输出全部日志
+
+6.2 术语/缩略语
+
+术语/缩略语
+
+全称
+
+描述
+
+AV1
+
+AOMedia 联盟开发的视频编码标准
+
+AVS2
+
+AVS 工作组制定的第二代标准
+
+CBR
+
+Constant Bitrate
+
+恒定码率
+
+CQP
+
+Constant Quantization Parame‑
+
+恒定 QP
+
+ter
+CRF
+
+Constant Rate Factor
+
+恒定码率系数
+
+FFmpeg
+G2D
+
+一款开源的多媒体数据处理框架
+Graphics2D
+
+图像处理单元
+
+H.264
+
+又称 AVC，MPEG‑4 第十部分，视频编码标准
+
+H.265
+
+又称 HEVC，MPEG‑H 第 2 部分，视频编码标准
+
+MetaXLink
+
+沐曦 GPU D2D 接口总线
+
+OBU
+
+Open Bitstream Unit
+
+开放比特流单元，AV1 的语法结构都打包在 OBU
+中
+
+PCIe
+
+Peripheral Component Inter‑
+
+一种高速串行计算机扩展总线标准
+
+connect Express
+PPS
+
+Picture Parameter Set
+
+图像参数集
+
+QP
+
+Quantization Parameter
+
+量化参数
+
+ROI
+
+Region of Interest
+
+感兴趣区域
+下页继续
+
+6 附录
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 27
+
+===== Page 33 =====
+视频编解码 VPU 编程指南
+
+表 6.1 – 续上页
+术语/缩略语
+
+全称
+
+描述
+
+SEI
+
+Supplemental Enhancement In‑
+
+补充增强信息
+
+formation
+SPS
+
+Sequence Parameter Set
+
+序列参数集
+
+SVC
+
+Scalable Video Coding
+
+可分级视频编码
+
+SVM
+
+Shared Virtual Memory
+
+共享虚拟内存
+
+UMD
+
+User Mode Driver
+
+用户模式驱动程序
+
+VPU
+
+Video Processing Unit
+
+视频处理单元
+
+VBR
+
+Variable Bitrate
+
+可变码率
+
+6 附录
+
+沐曦股份专有信息
+
+PG‑23005‑020‑F5_V05 | 28
+

@@ -1,0 +1,14 @@
+{
+  "agents": [
+    {
+      "id": "maca_kernel_optimize",
+      "name": "maca算子优化",
+      "description": "基于单元测试或算子规格的maca算子优化",
+      "detail_markdown_path": "docs/agents/maca_kernel_optimize_assistant.md",
+      "sample_markdown_path": "docs/agents/maca_kernel_optimize_assistant_sample.md",
+      "supports_form": true,
+      "supports_uploads": false,
+      "submit_timeout_seconds": null
+    }
+  ]
+}

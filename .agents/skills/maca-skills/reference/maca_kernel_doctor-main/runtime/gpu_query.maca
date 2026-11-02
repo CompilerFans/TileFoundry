@@ -1,0 +1,122 @@
+// gpu_query.maca
+// Runtime GPU property query tool.
+// Reports AP count, register file size, shared memory, block/grid limits,
+// and occupancy distribution across common block sizes.
+//
+// Compile:
+//   mxcc gpu_query.maca -o gpu_query -I/opt/maca/include -L/opt/maca/lib -lmcruntime
+//
+// Run:
+//   ./gpu_query
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <stdarg.h>
+#include <mcr/maca.h>
+
+static void print_separator(const char *title) {
+    printf("\n=== %s ===\n", title);
+}
+
+static void print_kv(const char *key, const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    printf("  %-40s ", key);
+    vprintf(fmt, args);
+    printf("\n");
+    va_end(args);
+}
+
+int main(int argc, char *argv[]) {
+    (void)argc;
+    (void)argv;
+
+    mcDeviceProp_t prop;
+    mcError_t err = mcGetDeviceProperties(&prop, 0);
+    if (err != mcSuccess) {
+        fprintf(stderr, "mcGetDeviceProperties failed: %d\n", err);
+        return 1;
+    }
+
+    // === Device Overview ===
+    print_separator("Device Overview");
+    print_kv("Device Name", "%s", prop.name);
+    print_kv("Total Global Memory", "%lu MB", prop.totalGlobalMem / (1024 * 1024));
+    print_kv("MACA Version", "%d.%d", prop.major, prop.minor);
+
+    // === AP / Multiprocessor Info ===
+    print_separator("AP (Multiprocessor) Configuration");
+    print_kv("AP Count (multiProcessorCount)", "%d", prop.multiProcessorCount);
+    print_kv("Max Threads Per AP", "%d", prop.maxThreadsPerMultiProcessor);
+    print_kv("Max Threads Per Block", "%d", prop.maxThreadsPerBlock);
+    print_kv("Warp/Wavefront Size", "%d", prop.warpSize);
+    print_kv("Max Warps Per AP (derived)", "%d", prop.maxThreadsPerMultiProcessor / prop.warpSize);
+
+    // === Register File ===
+    print_separator("Register File");
+    print_kv("Regs Per AP (regsPerMultiprocessor)", "%d", prop.regsPerMultiprocessor);
+    print_kv("Regs Per Block (regsPerBlock)", "%d", prop.regsPerBlock);
+    if (prop.warpSize > 0) {
+        print_kv("Regs Per Warp (derived)", "%d", prop.regsPerMultiprocessor / (prop.maxThreadsPerMultiProcessor / prop.warpSize));
+    }
+
+    // === Shared Memory ===
+    print_separator("Shared Memory");
+    print_kv("Shared Mem Per AP", "%lu KB", prop.sharedMemPerMultiprocessor / 1024);
+    print_kv("Shared Mem Per Block", "%lu KB", prop.sharedMemPerBlock / 1024);
+    print_kv("Memory Bus Width", "%d bits", prop.memoryBusWidth);
+    print_kv("Memory Clock Rate", "%d MHz", prop.memoryClockRate / 1000);
+    print_kv("Memory Bandwidth (peak)", "%.1f GB/s",
+             2.0 * prop.memoryBusWidth / 8 * (prop.memoryClockRate / 1000.0) * 1e6 / 1e9);
+
+    // === Cache ===
+    print_separator("Cache");
+    print_kv("L2 Cache Size", "%d KB", prop.l2CacheSize / 1024);
+    print_kv("L2 Cache Lines", "%d", prop.l2CacheSize / 128);
+
+    // === Block & Grid Limits ===
+    print_separator("Block & Grid Limits");
+    print_kv("Max Block Dim (x, y, z)", "(%d, %d, %d)", prop.maxThreadsDim[0], prop.maxThreadsDim[1], prop.maxThreadsDim[2]);
+    print_kv("Max Grid Dim (x, y, z)", "(%u, %u, %u)", prop.maxGridSize[0], prop.maxGridSize[1], prop.maxGridSize[2]);
+
+    // === Occupancy Distribution ===
+    print_separator("Occupancy Distribution by Block Size");
+    printf("  %-12s  %-10s  %-12s  %-12s  %-14s\n",
+           "BlockSize", "Waves/Blk", "ActiveBlks", "Waves/AP", "Occupancy");
+    printf("  %-12s  %-10s  %-12s  %-12s  %-14s\n",
+           "------------", "----------", "------------", "------------", "--------------");
+
+    int block_sizes[] = {32, 64, 96, 128, 192, 256, 384, 512, 768, 1024};
+    int n_sizes = sizeof(block_sizes) / sizeof(block_sizes[0]);
+    int max_waves = prop.maxThreadsPerMultiProcessor / prop.warpSize;
+
+    for (int i = 0; i < n_sizes; i++) {
+        int bs = block_sizes[i];
+        if (bs > prop.maxThreadsPerBlock) continue;
+
+        int warps_per_block = (bs + prop.warpSize - 1) / prop.warpSize;
+
+        // Estimate active blocks from thread limit
+        int blocks_by_threads = prop.maxThreadsPerMultiProcessor / bs;
+        int blocks_by_warps = max_waves / warps_per_block;
+        int active_blocks = blocks_by_threads < blocks_by_warps ? blocks_by_threads : blocks_by_warps;
+        int active_waves = active_blocks * warps_per_block;
+        float occ_pct = (float)active_waves / max_waves * 100.0f;
+
+        // Visual bar
+        int bar_len = 20;
+        int filled = (int)(occ_pct / 100 * bar_len + 0.5);
+        char bar[64];
+        for (int j = 0; j < bar_len; j++) {
+            bar[j] = j < filled ? '#' : '.';
+        }
+        bar[bar_len] = '\0';
+
+        printf("  %-12d  %-10d  %-12d  %-12d  [%s] %5.1f%%\n",
+               bs, warps_per_block, active_blocks, active_waves, bar, occ_pct);
+    }
+
+    return 0;
+}

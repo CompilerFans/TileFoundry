@@ -274,7 +274,7 @@ def call_traffic(
         if unit is None:
             operands = positional
     positions = scope.mesh_positions if scope is not None else lambda _unit: 1
-    counted = counted or next(iter(locals_by_unit))
+    counted = counted or next(iter(locals_by_unit), None)
     return MemoryMetadata(
         topologies=tuple(locals_by_unit),
         traffic=Traffic(
@@ -320,10 +320,14 @@ def _occurrence_shares(
     entries = []
     for name in sorted({*whole, *per_unit}):
         unit = counted if counted is not None else name
-        if unit not in topologies:
+        if topologies and unit not in topologies:
             raise AnalysisError(f"memory: counted topology {unit!r} is not declared")
-        moved = per_unit.get(name, {}).get(unit, TrafficBytes())
-        factor = positions(unit)
+        moved = (
+            per_unit.get(name, {}).get(unit, TrafficBytes())
+            if topologies
+            else whole.get(name, TrafficBytes())
+        )
+        factor = positions(unit) if topologies else 1
         entries.append(
             (
                 name,
@@ -491,8 +495,6 @@ class MemoryVisitor(ValuationVisitor[None]):
         if not isinstance(expr, Call):
             return
         recorded = (SSAValue(expr),) in ctx.scope.access.accesses.get("narrow", {})
-        if not ctx.units:
-            raise AnalysisError("memory: visitor context is missing cost contexts")
         callee = ctx.callee
         if callee is None:
             moved = (

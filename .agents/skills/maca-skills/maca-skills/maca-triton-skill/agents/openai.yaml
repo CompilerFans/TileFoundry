@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA Triton"
+  short_description: "mcTriton/Triton kernel guidance for MXMACA GPU environments"
+  default_prompt: "Use $maca-triton when mcTriton/Triton is already the intended path, or an existing Triton kernel on MetaX/MXMACA must be ported, debugged, tuned, inspected via IR, or configured for autotune/pipeline/scenario behavior. For end-to-end path selection, performance targets, and stop/ship gates, use $maca-kernel-dev-and-opt. Require local environment evidence before claiming validation or tuning results."

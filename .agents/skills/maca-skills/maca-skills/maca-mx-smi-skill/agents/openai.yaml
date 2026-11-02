@@ -1,0 +1,4 @@
+interface:
+  display_name: "mx-smi 使用手册"
+  short_description: "mx-smi device checks"
+  default_prompt: "Use $maca-mx-smi as a device-check satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to mx-smi commands, device status checks, utilization inspection, and MACA GPU operational queries. Prefer Chinese answers with page citations from the packaged guide."

@@ -1198,6 +1198,7 @@ class PerformanceServiceFacts:
     unit_ops: tuple[tuple[str, int], ...]
     unit_bandwidth: tuple[tuple[str, int], ...]
     unit: str
+    allow_unpriced: bool = False
 
     def flops(self, dtype: DType) -> int | None: ...
     def ops(self, kind: str) -> int | None: ...
@@ -1245,9 +1246,12 @@ its full form as defined in that family's section.
   - `ThroughputFacts.peak_for` MUST return `None` for a dtype with no published
     rate; analysis MUST NOT substitute an assumed rate.
   - `PerformanceServiceFacts.flops`, `ops` and `bandwidth` MUST return `None`
-    for an unstated dtype, kind or level. Performance MUST reject non-zero work
-    of that dtype, kind or level and MUST NOT substitute the whole-device rate
-    or another kind's rate.
+    for an unstated dtype, kind or level. By default, performance MUST reject
+    non-zero work of that dtype, kind or level and MUST NOT substitute the
+    whole-device rate or another kind's rate. A target may set `allow_unpriced`
+    for an explicit partial estimate; omitted kinds are reported in
+    `PerformanceSummaryMetadata.unpriced_services`, and its duration is not a
+    complete latency estimate.
   - Roofline MUST price footprint `total` at `bandwidth_level` without applying
     any further repetition factor. An absent footprint or one counting another
     level MUST fall back to traffic `total` reads plus writes at that level. A
@@ -1351,10 +1355,12 @@ class PerformanceSummaryMetadata(IRMetadata):
     Attributes:
         timeline: attribute; Whole-Function envelope from zero, in ns.
         wave: attribute; Positions the Function's meshes run, and the level's physical units.
+        unpriced_services: attribute; Work kinds omitted because this target has no corresponding rate.
     """
 
     timeline: TimelineMetadata
     wave: tuple[int, int]
+    unpriced_services: tuple[str, ...] = ()
 ```
 
 `TimelineMetadata` is a value, not a record: it MUST NOT be attached to a Call or

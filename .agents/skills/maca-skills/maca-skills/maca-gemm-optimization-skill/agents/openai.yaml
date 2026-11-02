@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA GEMM 优化指南"
+  short_description: "GEMM optimization, structure design, and code review"
+  default_prompt: "Use $maca-gemm-optimization as a GEMM satellite under $maca-kernel-dev-and-opt when matrix multiply, batched GEMM, matmul, bmm, or a GEMM-like attention/conv inner loop is the chosen hotspot. Focus on performance strategy, mcBLAS comparison, tiling/blocking, epilogue, split-K, persistent-kernel, pipeline, and math-path decisions."

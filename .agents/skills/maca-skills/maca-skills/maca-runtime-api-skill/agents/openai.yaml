@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA Runtime API"
+  short_description: "MXMACA runtime API lookup"
+  default_prompt: "Use $maca-runtime-api as a runtime-API satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to MXMACA runtime APIs. Answer with page citations."

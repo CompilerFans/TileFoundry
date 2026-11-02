@@ -1,0 +1,94 @@
+// kernel_probe.maca
+// Runtime probe: verify kernel resource usage and occupancy via MACA runtime API.
+// Compile: mxcc kernel_probe.maca -o kernel_probe -I/opt/maca/include -L/opt/maca/lib -lmcruntime -ldl
+// Usage: ./kernel_probe <binary.so> <kernel_mangled_name> <blocksize>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <dlfcn.h>
+#include <mcr/maca.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 4) {
+        fprintf(stderr, "Usage: %s <binary.so> <kernel_name> <blocksize>\n", argv[0]);
+        return 1;
+    }
+
+    const char *binary_path = argv[1];
+    const char *kernel_name = argv[2];
+    int block_size = atoi(argv[3]);
+
+    // Load the binary
+    void *handle = dlopen(binary_path, RTLD_NOW);
+    if (!handle) {
+        fprintf(stderr, "dlopen failed: %s\n", dlerror());
+        return 1;
+    }
+
+    // Get kernel function pointer
+    void *kernel_ptr = dlsym(handle, kernel_name);
+    if (!kernel_ptr) {
+        fprintf(stderr, "Kernel '%s' not found in %s\n", kernel_name, binary_path);
+        dlclose(handle);
+        return 1;
+    }
+
+    // Query kernel attributes
+    mcFuncAttributes attr;
+    mcError_t err = mcFuncGetAttributes(&attr, kernel_ptr);
+    if (err != mcSuccess) {
+        fprintf(stderr, "mcFuncGetAttributes failed: %d\n", err);
+        dlclose(handle);
+        return 1;
+    }
+
+    printf("=== Runtime Kernel Attributes ===\n");
+    printf("  Kernel: %s\n", kernel_name);
+    printf("  Max Threads Per Block: %d\n", attr.maxThreadsPerBlock);
+    printf("  Shared Size Bytes: %lu\n", (unsigned long)attr.sharedSizeBytes);
+    printf("  Const Size Bytes: %lu\n", (unsigned long)attr.constSizeBytes);
+    printf("  Local Size Bytes: %lu\n", (unsigned long)attr.localSizeBytes);
+    printf("  Num Regs: %d\n", attr.numRegs);
+    printf("  PTX Version: %d\n", attr.ptxVersion);
+    printf("  Binary Version: %d\n", attr.binaryVersion);
+
+    // Get device properties
+    mcDeviceProp_t prop;
+    err = mcGetDeviceProperties(&prop, 0);
+    if (err == mcSuccess) {
+        printf("\n=== Device Properties ===\n");
+        printf("  Name: %s\n", prop.name);
+        printf("  Max Threads Per Block: %d\n", prop.maxThreadsPerBlock);
+        printf("  Max Threads Per Multiprocessor: %d\n", prop.maxThreadsPerMultiProcessor);
+        printf("  Shared Memory Per Block: %lu\n", (unsigned long)prop.sharedMemPerBlock);
+        printf("  Shared Memory Per Multiprocessor: %lu\n", (unsigned long)prop.sharedMemPerMultiprocessor);
+        printf("  Regs Per Block: %d\n", prop.regsPerBlock);
+        printf("  Regs Per Multiprocessor: %d\n", prop.regsPerMultiprocessor);
+        printf("  Warp Size: %d\n", prop.warpSize);
+        printf("  Multi Processor Count: %d\n", prop.multiProcessorCount);
+    }
+
+    // Occupancy: optimal block size
+    int min_grid_size, opt_block_size;
+    err = mcOccupancyMaxPotentialBlockSize(&min_grid_size, &opt_block_size,
+                                           kernel_ptr, 0, 0);
+    if (err == mcSuccess) {
+        printf("\n=== Occupancy Analysis ===\n");
+        printf("  Optimal Block Size: %d\n", opt_block_size);
+        printf("  Min Grid Size: %d\n", min_grid_size);
+    }
+
+    // Occupancy with specified block size
+    int max_active_blocks;
+    err = mcOccupancyMaxActiveBlocksPerMultiprocessor(&max_active_blocks,
+                                                       kernel_ptr, block_size, 0);
+    if (err == mcSuccess) {
+        printf("  Max Active Blocks/MP (blocksize=%d): %d\n", block_size, max_active_blocks);
+        float occ_pct = (float)(max_active_blocks * block_size)
+                        / prop.maxThreadsPerMultiProcessor * 100.0f;
+        printf("  Occupancy: %.1f%%\n", occ_pct);
+    }
+
+    dlclose(handle);
+    return 0;
+}

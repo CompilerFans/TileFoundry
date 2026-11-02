@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA mcJPEG 编程指南"
+  short_description: "mcJPEG hardware JPEG codec API"
+  default_prompt: "Use $maca-mcjpeg for the mcJPEG hardware JPEG codec library on MetaX GPUs: decode flow (mcjpegCreateSimple/mcjpegJpegStateCreate/mcjpegGetImageInfo/mcjpegDecode), encode flow (mcjpegEncoderStateCreate/mcjpegEncoderParamsCreate/mcjpegEncodeYUV/mcjpegEncodeImage/mcjpegEncodeRetrieveBitstream), output formats, chroma subsampling, and device allocators. Search references/maca_mcjpeg_programming_guide_cn_v03.txt and cite its ===== Page N ===== markers."

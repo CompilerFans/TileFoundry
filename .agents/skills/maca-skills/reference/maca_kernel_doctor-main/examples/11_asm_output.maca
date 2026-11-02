@@ -1,0 +1,34 @@
+// 11_asm_output.maca
+// 示例：展示如何使用 --asm 选项生成汇编输出
+//
+// 使用方法:
+//   maca-kt 11_asm_output.maca --asm                    # 生成汇编文件
+//   maca-kt 11_asm_output.maca --asm --stdout            # 输出到标准输出流
+//   maca-kt 11_asm_output.maca --asm --device-only       # 仅生成设备代码
+//   maca-kt 11_asm_output.maca --asm --device-only --stdout  # 设备代码输出到标准输出
+//
+// 预期输出:
+//   - 11_asm_output.s (汇编列表文件)
+//   - 同时进行 kernel 分析
+
+#include <mcr/maca.h>
+
+__global__ void simpleKernel(float* out, const float* in, int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid < n) {
+        out[tid] = in[tid] * 2.0f + 1.0f;
+    }
+}
+
+int main() {
+    float *d_out, *d_in;
+    int n = 1024;
+    mcMalloc(&d_out, n * sizeof(float));
+    mcMalloc(&d_in, n * sizeof(float));
+
+    simpleKernel<<<1, 256>>>(d_out, d_in, n);
+    mcDeviceSynchronize();
+    mcFree(d_out);
+    mcFree(d_in);
+    return 0;
+}

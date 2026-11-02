@@ -1,0 +1,4 @@
+interface:
+  display_name: "MXMACA 编译器选项指南"
+  short_description: "Documented mxcc optimization options"
+  default_prompt: "Use $maca-mxcc-options as a compiler-options satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to documented mxcc options such as -O3, --use-fast-math, --maxrregcount, --maxsregcount, --ftz, --prec-div, --prec-sqrt, --fmad, --default-stream, -lineinfo, -device-debug, -fgpu-rdc, -mllvm forwarding, -resource-usage, and debug/profile flags. Verify any -mllvm suboption against the current SDK before recommending it, and require benchmark evidence before treating an option change as a performance win."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA 平台指南"
+  short_description: "Platform onboarding satellite for the main kernel workflow"
+  default_prompt: "Use $maca-platform-guide as a platform-onboarding satellite under $maca-kernel-dev-and-opt when the workflow starts with MACA / MXMACA platform setup, quick-start steps, environment readiness, installation prerequisites, or platform-level routing guidance. Hand concrete mx-smi commands, fields, and device-status queries to $maca-mx-smi. Prefer Chinese answers with page citations from the packaged references."

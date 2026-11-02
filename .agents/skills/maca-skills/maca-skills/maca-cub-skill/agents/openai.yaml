@@ -1,0 +1,4 @@
+interface:
+  display_name: "MACA CUB/warp 原语指南"
+  short_description: "mcCUB and warp/block reduce-scan primitive lookup"
+  default_prompt: "Use $maca-cub as a satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to CUB/mcCUB, warp shuffle, BlockReduce, BlockScan, or DeviceReduce API questions. Answer with page citations from the packaged reference."

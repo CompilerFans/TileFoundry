@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MACA Kernel Doctor - 技术分享</title>
+    <style>
+      :root{
+        --bg:#07111f;
+        --bg2:#0c1729;
+        --panel:#0f1d33cc;
+        --panel2:#132541;
+        --text:#e9f1fb;
+        --muted:#8ea1bf;
+        --dim:#5f728f;
+        --cyan:#72d7ff;
+        --cyan2:#34bfff;
+        --amber:#ffbe5c;
+        --lime:#8ee28f;
+        --pink:#ff82c8;
+        --red:#ff6b6b;
+        --line:rgba(141, 173, 214, 0.16);
+        --shadow: 0 20px 60px rgba(0,0,0,.35);
+      }
+      *{box-sizing:border-box}
+      html,body{height:100%;margin:0;overflow:hidden;background:
+        radial-gradient(circle at 20% 20%, rgba(114,215,255,.11), transparent 28%),
+        radial-gradient(circle at 80% 0%, rgba(255,190,92,.10), transparent 20%),
+        linear-gradient(135deg,var(--bg),var(--bg2));
+        color:var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, "Noto Sans CJK SC", "PingFang SC", sans-serif;
+      }
+      body::before{
+        content:"";
+        position:fixed; inset:0;
+        background-image:
+          linear-gradient(rgba(141,173,214,.08) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(141,173,214,.08) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(circle at center, rgba(0,0,0,.75), transparent 85%);
+        pointer-events:none;
+      }
+      .deck{position:relative;height:100vh;width:100vw}
+      .topbar,.bottombar{
+        position:fixed;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+        padding:16px 28px;color:var(--muted);font-size:13px;letter-spacing:.01em;
+      }
+      .topbar{top:0;background:linear-gradient(to bottom, rgba(7,17,31,.95), rgba(7,17,31,.55), transparent);}
+      .bottombar{bottom:0;background:linear-gradient(to top, rgba(7,17,31,.96), rgba(7,17,31,.45), transparent);}
+      .brand{display:flex;gap:12px;align-items:center}
+      .brand-mark{
+        width:34px;height:34px;border-radius:10px;border:1px solid rgba(114,215,255,.35);
+        background: linear-gradient(180deg, rgba(114,215,255,.18), rgba(20,35,58,.9));
+        box-shadow: 0 0 0 1px rgba(114,215,255,.06) inset;
+      }
+      .brand strong{color:var(--text);font-weight:700}
+      .kbd{border:1px solid rgba(142,161,191,.35);border-bottom-color:rgba(142,161,191,.2);padding:2px 7px;border-radius:6px;color:var(--text);font-size:12px;background:rgba(255,255,255,.03)}
+      .progress{height:3px;background:rgba(142,161,191,.14);border-radius:999px;overflow:hidden;min-width:220px;max-width:38vw}
+      .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--amber),var(--pink));transition:width .22s ease}
+      .slide{
+        position:absolute;inset:70px 0 36px 0;
+        padding:42px 56px 42px 56px;
+        opacity:0;transform:translateY(18px) scale(.995);
+        transition:opacity .24s ease, transform .24s ease;
+        pointer-events:none;overflow:auto;
+      }
+      .slide.active{opacity:1;transform:none;pointer-events:auto}
+      .grid{display:grid;gap:18px}
+      .two{grid-template-columns:1.15fr .85fr}
+      .three{grid-template-columns:repeat(3,1fr)}
+      .four{grid-template-columns:repeat(4,1fr)}
+      .card{
+        background:linear-gradient(180deg, rgba(19,37,65,.94), rgba(12,24,42,.88));
+        border:1px solid rgba(142,161,191,.16);
+        border-radius:22px;
+        box-shadow:var(--shadow);
+      }
+      .card.soft{background:rgba(255,255,255,.03)}
+      .pad{padding:22px}
+      .headline{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+      .eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:.18em;font-size:12px;font-weight:700}
+      h1,h2,h3{margin:0}
+      h1{font-size:58px;line-height:1.02;letter-spacing:-.03em}
+      h2{font-size:34px;line-height:1.1;letter-spacing:-.02em}
+      h3{font-size:20px}
+      p{margin:0;color:var(--muted);line-height:1.7}
+      ul{margin:0;padding-left:20px;color:var(--muted);line-height:1.8}
+      li{margin:6px 0}
+      .muted{color:var(--muted)}
+      .dim{color:var(--dim)}
+      .accent{color:var(--cyan)}
+      .amber{color:var(--amber)}
+      .lime{color:var(--lime)}
+      .pink{color:var(--pink)}
+      .red{color:var(--red)}
+      .pill{
+        display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
+        background:rgba(255,255,255,.04);border:1px solid rgba(142,161,191,.14);color:var(--text);
+        font-size:13px;white-space:nowrap;
+      }
+      .pill b{font-weight:700}
+      .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 4px rgba(114,215,255,.15)}
+      .hero{
+        min-height:calc(100vh - 106px);
+        display:grid;grid-template-columns:1.05fr .95fr;gap:22px;align-items:stretch;
+      }
+      .hero .left,.hero .right{display:flex;flex-direction:column;justify-content:space-between}
+      .hero h1{max-width:9.5em}
+      .hero .subtitle{font-size:20px;max-width:34em;margin-top:18px}
+      .hero .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+      .metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+      .metric{padding:18px 16px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid rgba(142,161,191,.12)}
+      .metric .n{font-size:32px;font-weight:800;line-height:1.05}
+      .metric .t{margin-top:6px;color:var(--muted);font-size:13px;line-height:1.5}
+      .rule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .rule{
+        border-radius:18px;padding:14px 14px 12px 14px;background:rgba(255,255,255,.035);
+        border:1px solid rgba(142,161,191,.12);
+      }
+      .rule .id{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--cyan)}
+      .rule .name{margin-top:6px;font-size:16px;font-weight:650;color:var(--text)}
+      .rule .desc{margin-top:6px;font-size:13px;line-height:1.6}
+      .flow{
+        display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:stretch;
+      }
+      .flow .step{
+        position:relative;padding:16px 14px 18px;border-radius:18px;background:rgba(255,255,255,.035);
+        border:1px solid rgba(142,161,191,.14);min-height:122px;
+      }
+      .flow .step:not(:last-child)::after{
+        content:"";position:absolute;top:50%;right:-12px;width:12px;height:2px;background:linear-gradient(90deg,var(--cyan),transparent);
+      }
+      .flow .step .tag{display:inline-block;font-size:11px;letter-spacing:.12em;font-weight:800;color:var(--amber);text-transform:uppercase}
+      .flow .step .title{font-size:18px;font-weight:750;margin-top:8px}
+      .flow .step .body{margin-top:8px;font-size:13px;line-height:1.65;color:var(--muted)}
+      .code{
+        padding:18px 20px;border-radius:18px;background:#06101c;border:1px solid rgba(114,215,255,.18);
+        color:#d7f1ff;font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size:14px;line-height:1.75;white-space:pre-wrap;overflow:auto;
+      }
+      .list-card{padding:18px 18px 16px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(142,161,191,.12)}
+      .list-card h3{margin-bottom:10px}
+      .chips-row{display:flex;gap:8px;flex-wrap:wrap}
+      .chip{
+        display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;
+        background:rgba(255,255,255,.04);border:1px solid rgba(142,161,191,.12);color:var(--text)
+      }
+      .chip.cyan{border-color:rgba(114,215,255,.28);color:var(--cyan)}
+      .chip.amber{border-color:rgba(255,190,92,.28);color:var(--amber)}
+      .chip.lime{border-color:rgba(142,226,143,.28);color:var(--lime)}
+      .chip.pink{border-color:rgba(255,130,200,.28);color:var(--pink)}
+      .small{font-size:13px;line-height:1.65}
+      .table{
+        width:100%;border-collapse:separate;border-spacing:0 10px;
+      }
+      .table td,.table th{padding:10px 12px;text-align:left;font-size:14px;vertical-align:top}
+      .table tr td:first-child,.table tr th:first-child{padding-left:14px}
+      .table tr td:last-child,.table tr th:last-child{padding-right:14px}
+      .table tr{
+        background:rgba(255,255,255,.035);border:1px solid rgba(142,161,191,.12);
+      }
+      .table tbody tr td:first-child{border-top-left-radius:14px;border-bottom-left-radius:14px}
+      .table tbody tr td:last-child{border-top-right-radius:14px;border-bottom-right-radius:14px}
+      .mini-bars{display:grid;gap:12px}
+      .meter{padding:14px 14px 12px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(142,161,191,.12)}
+      .bar{height:10px;border-radius:999px;background:rgba(142,161,191,.16);overflow:hidden;margin-top:10px}
+      .bar > i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--cyan),var(--amber));}
+      .good{background:linear-gradient(90deg,var(--lime),var(--cyan))}
+      .warn{background:linear-gradient(90deg,var(--amber),var(--pink))}
+      .bad{background:linear-gradient(90deg,var(--red),var(--amber))}
+      .timeline{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+      .timeline .t{
+        padding:16px 14px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid rgba(142,161,191,.12)
+      }
+      .timeline .t .n{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--cyan);text-transform:uppercase}
+      .timeline .t .txt{margin-top:8px;font-size:14px;line-height:1.65;color:var(--muted)}
+      .quote{
+        font-size:20px;line-height:1.6;color:var(--text);padding:20px;border-left:4px solid var(--cyan);
+        background:linear-gradient(90deg, rgba(114,215,255,.10), transparent);border-radius:12px
+      }
+      .footer-note{font-size:12px;color:var(--dim)}
+      .slide-index{font-weight:800;color:var(--text)}
+      .navbtn{
+        border:1px solid rgba(142,161,191,.18);background:rgba(255,255,255,.04);color:var(--text);border-radius:10px;
+        padding:6px 10px;font-size:12px;cursor:pointer
+      }
+      .navbtn:hover{border-color:rgba(114,215,255,.45)}
+      svg{max-width:100%}
+      .diagram{
+        width:100%;min-height:340px;border-radius:22px;background:rgba(255,255,255,.03);
+        border:1px solid rgba(142,161,191,.12);padding:16px;overflow:hidden
+      }
+      .legend{display:flex;gap:10px;flex-wrap:wrap}
+      .legend span{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
+      .legend i{width:10px;height:10px;border-radius:50%}
+      .legend .l1{background:var(--cyan)}
+      .legend .l2{background:var(--amber)}
+      .legend .l3{background:var(--lime)}
+      .legend .l4{background:var(--pink)}
+      .split-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+      .stack{display:flex;flex-direction:column;gap:16px}
+      .cover-art{
+        border-radius:22px;min-height:100%;padding:24px;display:flex;flex-direction:column;justify-content:space-between;
+        background:
+          radial-gradient(circle at 20% 20%, rgba(114,215,255,.14), transparent 22%),
+          radial-gradient(circle at 80% 10%, rgba(255,190,92,.12), transparent 24%),
+          linear-gradient(180deg, rgba(19,37,65,.94), rgba(8,16,29,.88));
+        border:1px solid rgba(142,161,191,.14);
+      }
+      .cover-art .box{
+        border-radius:18px;padding:16px 16px 14px;background:rgba(255,255,255,.035);border:1px solid rgba(142,161,191,.12)
+      }
+      .cover-art .box .title{font-size:18px;font-weight:750}
+      .cover-art .box .body{margin-top:8px;font-size:13px;line-height:1.6;color:var(--muted)}
+      .archive{
+        display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:stretch
+      }
+      .architecture-diagram{
+        background:rgba(255,255,255,.025);border:1px solid rgba(142,161,191,.12);border-radius:22px;padding:14px;
+      }
+      .connector{stroke:rgba(114,215,255,.72);stroke-width:2.5;fill:none;marker-end:url(#arrowhead)}
+      .connector2{stroke:rgba(255,190,92,.66);stroke-width:2.5;fill:none;stroke-dasharray:6 4;marker-end:url(#arrowhead2)}
+      .node{fill:rgba(255,255,255,.05);stroke:rgba(142,161,191,.22);stroke-width:1.5}
+      .node-label{fill:#eff7ff;font-size:14px;font-weight:700}
+      .node-sub{fill:#9bb1cf;font-size:11px}
+      .footer-right{display:flex;align-items:center;gap:14px}
+      .hidden{display:none}
+      @media (max-width: 1100px){
+        .hero,.archive,.two,.three,.four,.timeline,.flow{grid-template-columns:1fr}
+        .slide{padding:28px 20px 34px}
+        h1{font-size:40px}
+        h2{font-size:28px}
+        .flow .step:not(:last-child)::after{display:none}
+        .slide{inset:74px 0 40px 0}
+      }
+      @media print{
+        html,body{overflow:auto}
+        body::before,.topbar,.bottombar{display:none}
+        .deck{height:auto}
+        .slide{position:static;opacity:1;transform:none;pointer-events:auto;page-break-after:always;min-height:100vh}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="deck">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark"></div>
+          <div>
+            <strong>MACA Kernel Doctor</strong>
+            <span class="dim">· Technical sharing deck</span>
+          </div>
+        </div>
+        <div class="footer-right">
+          <span class="kbd">←</span><span class="kbd">→</span><span class="kbd">Home</span><span class="kbd">End</span>
+          <span class="progress"><i id="progress"></i></span>
+          <span class="slide-index" id="slideCounter">1 / 11</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="slide active">
+          <div class="hero">
+            <div class="left card pad">
+              <div class="eyebrow">static analysis for MetaX / XCORE1000</div>
+              <h1 style="margin-top:14px;">MACA Kernel Doctor</h1>
+              <p class="subtitle" style="margin-top:18px;">
+                一个针对 MACA kernel 的静态诊断工具：在编译后快速识别寄存器压力、低 occupancy、shared memory 过量、block size 问题和访存宽度风险。
+              </p>
+              <div class="chips">
+                <span class="pill"><span class="dot"></span><b>背景</b> 为什么需要它</span>
+                <span class="pill"><span class="dot" style="background:var(--amber)"></span><b>原理</b> 元数据 + occupancy + 规则</span>
+                <span class="pill"><span class="dot" style="background:var(--lime)"></span><b>实战</b> 样例 / CLI / 经验</span>
+              </div>
+              <div class="quote" style="margin-top:22px;max-width:28em;">
+                <b>它不是 profiler 的替代品。</b><br />
+                它做的是 <b>编译后快速筛查</b>：先把明显的 kernel 资源瓶颈找出来，再决定要不要深入 profiling。
+              </div>
+              <div style="margin-top:18px" class="legend">
+                <span><i class="l1"></i> 静态元数据</span>
+                <span><i class="l2"></i> occupancy 模型</span>
+                <span><i class="l3"></i> 规则诊断</span>
+                <span><i class="l4"></i> 实战建议</span>
+              </div>
+            </div>
+            <div class="right cover-art">
+              <div class="box">
+                <div class="title">What it tells you</div>
+                <div class="body">哪个 kernel 最值得先改、为什么慢、该调寄存器还是 shared memory、block size 是否明显错位。</div>
+              </div>
+              <div class="metric-grid" style="margin-top:16px;">
+                <div class="metric"><div class="n accent">12</div><div class="t">现有诊断规则<br/>R001 - R014（R010/R011 已移除）</div></div>
+                <div class="metric"><div class="n amber">3</div><div class="t">主要数据源<br/>fatbin / resource-usage / diagnostics</div></div>
+                <div class="metric"><div class="n lime">1</div><div class="t">统一 CLI 入口<br/>maca_kernel_doctor.py</div></div>
+                <div class="metric"><div class="n pink">1</div><div class="t">输出目标<br/>可执行建议 + 优先级排序</div></div>
+              </div>
+              <div class="architecture-diagram" style="margin-top:16px;">
+                <svg viewBox="0 0 640 250" width="100%" height="250" aria-label="pipeline">
+                  <defs>
+                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                      <polygon points="0 0, 10 3.5, 0 7" fill="rgba(114,215,255,.8)"></polygon>
+                    </marker>
+                    <marker id="arrowhead2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                      <polygon points="0 0, 10 3.5, 0 7" fill="rgba(255,190,92,.8)"></polygon>
+                    </marker>
+                  </defs>
+                  <rect class="node" x="16" y="72" rx="18" ry="18" width="116" height="98"></rect>
+                  <rect class="node" x="150" y="72" rx="18" ry="18" width="116" height="98"></rect>
+                  <rect class="node" x="284" y="72" rx="18" ry="18" width="116" height="98"></rect>
+                  <rect class="node" x="418" y="72" rx="18" ry="18" width="116" height="98"></rect>
+                  <rect class="node" x="552" y="72" rx="18" ry="18" width="72" height="98"></rect>
+                  <path class="connector" d="M132 121 L150 121"></path>
+                  <path class="connector" d="M266 121 L284 121"></path>
+                  <path class="connector" d="M400 121 L418 121"></path>
+                  <path class="connector" d="M534 121 L552 121"></path>
+                  <text class="node-label" x="74" y="112" text-anchor="middle">输入</text>
+                  <text class="node-sub" x="74" y="136" text-anchor="middle">.maca / .o / .out</text>
+                  <text class="node-label" x="208" y="112" text-anchor="middle">解析</text>
+                  <text class="node-sub" x="208" y="136" text-anchor="middle">fatbin / resource-usage</text>
+                  <text class="node-label" x="342" y="112" text-anchor="middle">occupancy</text>
+                  <text class="node-sub" x="342" y="136" text-anchor="middle">regs / smem / waves</text>
+                  <text class="node-label" x="476" y="112" text-anchor="middle">rules</text>
+                  <text class="node-sub" x="476" y="136" text-anchor="middle">R001 - R014</text>
+                  <text class="node-label" x="588" y="112" text-anchor="middle">报告</text>
+                  <text class="node-sub" x="588" y="136" text-anchor="middle">rank + advice</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">1. 背景</div>
+              <h2 style="margin-top:10px;">为什么需要一个 kernel 静态诊断工具？</h2>
+            </div>
+            <span class="pill"><span class="dot"></span>编译通过 ≠ 性能好</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3 style="margin-bottom:14px;">问题从哪里来</h3>
+              <ul>
+                <li><b>寄存器压力</b> 高，编译器 spill 到 private / stack。</li>
+                <li><b>shared memory</b> 过大，occupancy 直接被卡住。</li>
+                <li><b>block size</b> 不对齐 wavefront，浪费线程槽位。</li>
+                <li><b>小 kernel</b> 启动开销可能比计算本身更重。</li>
+              </ul>
+              <div class="quote" style="margin-top:18px">
+                这类问题有一个特点：<b>不跑程序也能先看出大半</b>。<br />
+                只要编译器能给出足够的元数据，就能做第一轮诊断。
+              </div>
+            </div>
+            <div class="card pad">
+              <h3 style="margin-bottom:14px;">目标、背景、动机和痛点</h3>
+              <img src="../assets/image5-maca-kernel-doctor-objectives.svg"
+                   alt="目标、背景、动机和痛点"
+                   style="width:100%;display:block;border-radius:18px;border:1px solid rgba(142,161,191,.12);background:rgba(255,255,255,.02)" />
+              <p style="margin-top:16px">最终目标不是“给很多提示”，而是把 <b>先改什么</b> 说清楚。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">2. 行为对比</div>
+              <h2 style="margin-top:10px;">有工具和没有工具，开发者会怎么做？</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--amber)"></span>从猜测驱动到证据驱动</span>
+          </div>
+          <div class="card pad">
+            <img src="../assets/image3-maca-kernel-doctor-before-after.svg"
+                 alt="有无工具前后的开发者行为对比"
+                 style="width:100%;display:block;border-radius:18px;border:1px solid rgba(142,161,191,.12);background:rgba(255,255,255,.02)" />
+          </div>
+          <div class="grid two" style="margin-top:18px;">
+            <div class="card pad">
+              <h3>没有工具</h3>
+              <ul style="margin-top:10px">
+                <li>先凭经验猜瓶颈，再跑 profiler 或日志。</li>
+                <li>经常在参数、代码、launch 配置之间来回试。</li>
+                <li>反馈慢，容易把时间花在错误方向上。</li>
+              </ul>
+            </div>
+            <div class="card pad">
+              <h3>有工具</h3>
+              <ul style="margin-top:10px">
+                <li>先看摘要和严重度排序，再定位最差 kernel。</li>
+                <li>按证据区分寄存器、shared memory、block size、stack/private。</li>
+                <li>修改后同命令回归，结论更稳。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">3. 原理与触点</div>
+              <h2 style="margin-top:10px;">它在哪些阶段介入开发流程？</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--lime)"></span>编译后、优化前、CI 回归</span>
+          </div>
+          <div class="card pad">
+            <img src="../assets/image4-maca-kernel-doctor-touchpoints.svg"
+                 alt="工具触点"
+                 style="width:100%;display:block;border-radius:18px;border:1px solid rgba(142,161,191,.12);background:rgba(255,255,255,.02)" />
+          </div>
+          <div class="grid two" style="margin-top:18px;">
+            <div class="card pad">
+              <h3>数据链路</h3>
+              <ul style="margin-top:10px">
+                <li>输入识别：`.maca`、`.cu`、`.o`、`.out`。</li>
+                <li>元数据提取：`resource-usage` 或 `fatbin`。</li>
+                <li>occupancy 计算：按 XCORE1000 约束估算。</li>
+              </ul>
+            </div>
+            <div class="card pad">
+              <h3>设计原则</h3>
+              <ul style="margin-top:10px">
+                <li>同一证据不要跨规则重复报警。</li>
+                <li>没有数据就明确标注“不能判”。</li>
+                <li>报告要先给优先级，再给建议。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">4. 使用方式</div>
+              <h2 style="margin-top:10px;">怎么用，怎么组合参数？</h2>
+            </div>
+            <span class="pill"><span class="dot"></span>先 summary-only，再逐步加细节</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3>常用命令</h3>
+              <div class="code" style="margin-top:12px;">
+maca-kt examples/01_register_spill.maca
+maca-kt examples/01_register_spill.o --summary-only
+maca-kt examples/04_suboptimal_blocksize.o --blocksize 33
+maca-kt examples/01_register_spill.maca --compiler-diagnostics
+maca-kt --device
+              </div>
+            </div>
+            <div class="card pad">
+              <h3>参数怎么配</h3>
+              <div class="stack" style="margin-top:12px;">
+                <div class="list-card">
+                  <b class="cyan">--summary-only</b>
+                  <div class="small">先看摘要，确认问题数量和最差 kernel。</div>
+                </div>
+                <div class="list-card">
+                  <b class="amber">--kernel "*register*"</b>
+                  <div class="small">过滤 kernel 名称，减少噪音。</div>
+                </div>
+                <div class="list-card">
+                  <b class="lime">--compiler-diagnostics</b>
+                  <div class="small">拿到 IR / 汇编，R013 这类规则才更容易有数据。</div>
+                </div>
+                <div class="list-card">
+                  <b class="pink">--blocksize N</b>
+                  <div class="small">做对照实验，确认 occupancy 对 block size 的敏感度。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card pad" style="margin-top:18px;">
+            <h3>推荐流程</h3>
+            <div class="timeline" style="margin-top:12px;">
+              <div class="t"><div class="n">1</div><div class="txt">先跑 `--summary-only` 看问题分布。</div></div>
+              <div class="t"><div class="n">2</div><div class="txt">锁定最差 kernel，再看详细报告。</div></div>
+              <div class="t"><div class="n">3</div><div class="txt">如果是源码，补 `--compiler-diagnostics`。</div></div>
+              <div class="t"><div class="n">4</div><div class="txt">必要时扫 block size，看 occupancy 变化。</div></div>
+              <div class="t"><div class="n">5</div><div class="txt">改完再跑一次，确认规则是否消失或下降。</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">5. 规则体系</div>
+              <h2 style="margin-top:10px;">这些规则分别在看什么？</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--pink)"></span>证据 + 阈值 + 建议</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>规则</th>
+                    <th>看什么</th>
+                    <th>含义</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><b class="cyan">R001 / R002</b></td><td>MT / ST 寄存器</td><td>寄存器压力高，可能 spill 或占用率低</td></tr>
+                  <tr><td><b class="amber">R003 / R004</b></td><td>occupancy / shared memory</td><td>资源瓶颈，常常先看 limiting factor</td></tr>
+                  <tr><td><b class="lime">R005 - R007</b></td><td>block size</td><td>对齐、过小、过大</td></tr>
+                  <tr><td><b class="pink">R008 / R014</b></td><td>stack / private evidence</td><td>明确区分证据来源，避免重复报警</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card pad">
+              <h3>数据链路要点</h3>
+              <div class="rule-grid" style="margin-top:12px;">
+                <div class="rule">
+                  <div class="id">R009</div>
+                  <div class="name">launch bounds</div>
+                  <div class="desc">通过 occupancy 和寄存器约束，给出更合适的 block size 提示。</div>
+                </div>
+                <div class="rule">
+                  <div class="id">R012</div>
+                  <div class="name">small kernel</div>
+                  <div class="desc">计算量太小，启动开销可能更显著。</div>
+                </div>
+                <div class="rule">
+                  <div class="id">R013</div>
+                  <div class="name">memory width</div>
+                  <div class="desc">需要 `memory_access_widths`，通常来自 diagnostics 解析。</div>
+                </div>
+                <div class="rule">
+                  <div class="id">R010 / R011</div>
+                  <div class="name">已移除</div>
+                  <div class="desc">旧审计里有，当前 active rule list 不再使用。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">6. 典型例子 1</div>
+              <h2 style="margin-top:10px;">01_register_spill：寄存器压力 + spill 证据</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--red)"></span>R008 / R001 / R002</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3>当前报告要点</h3>
+              <div class="code" style="margin-top:12px;">
+分析 1 个 kernel | 3 个严重 | 0 个警告 | 1 个提示
+R008,R001,R002 ← registers, Blocks:2
+MT Regs: 98   ST Regs: 108   Shared: 0 B   MaxBlock: 512
+Private/Stack: 528 B
+              </div>
+              <div class="mini-bars" style="margin-top:14px;">
+                <div class="meter">
+                  <div><b class="red">MT 98</b> → 超过阈值，寄存器压力高</div>
+                  <div class="bar"><i class="bad" style="width:77%"></i></div>
+                </div>
+                <div class="meter">
+                  <div><b class="red">ST 108</b> → 地址/索引变量也偏重</div>
+                  <div class="bar"><i class="bad" style="width:84%"></i></div>
+                </div>
+                <div class="meter">
+                  <div><b class="amber">528 B</b> → stack / spill evidence 很明确</div>
+                  <div class="bar"><i class="warn" style="width:92%"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="card pad">
+              <h3>怎么理解</h3>
+              <ul>
+                <li><b>R001/R002</b> 告诉你寄存器压力已经高到需要重构。</li>
+                <li><b>R008</b> 告诉你已经出现 spill / stack 证据。</li>
+                <li>这类 kernel 的优先级一般很高，因为它通常是“真的慢”。</li>
+              </ul>
+              <div class="quote" style="margin-top:16px">
+                <b>实战处理：</b>减少活跃变量、拆分复杂表达式、控制线程块大小，必要时让 `__launch_bounds__` 帮编译器收寄存器。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">7. 典型例子 2</div>
+              <h2 style="margin-top:10px;">共享内存过量 vs block size 不对齐</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--amber)"></span>R004 / R005 / R006 / R012</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3>02_low_occupancy_smem</h3>
+              <div class="small" style="margin-top:10px">典型输出：<b>R004, R012, R009</b>，occupancy 被 shared memory 卡住。</div>
+              <div class="mini-bars" style="margin-top:14px;">
+                <div class="meter">
+                  <div><b class="amber">64KB shared memory</b> → 1 block/AP</div>
+                  <div class="bar"><i class="warn" style="width:25%"></i></div>
+                </div>
+                <div class="meter">
+                  <div><b class="amber">25% occupancy</b> → 资源利用率偏低</div>
+                  <div class="bar"><i class="warn" style="width:25%"></i></div>
+                </div>
+              </div>
+              <p style="margin-top:12px">这类问题的处理通常不是“调一点点参数”，而是重新看算法是否真的需要这么多 shared memory。</p>
+            </div>
+            <div class="card pad">
+              <h3>04_suboptimal_blocksize</h3>
+              <div class="small" style="margin-top:10px">当前输出：<b>R006, R012, R005</b>。`--blocksize 33` 既不对齐，也太小。</div>
+              <div class="mini-bars" style="margin-top:14px;">
+                <div class="meter">
+                  <div><b class="red">33</b> 不是 64 的倍数</div>
+                  <div class="bar"><i class="bad" style="width:33%"></i></div>
+                </div>
+                <div class="meter">
+                  <div><b class="lime">100% occupancy</b> 但形状不好</div>
+                  <div class="bar"><i class="good" style="width:100%"></i></div>
+                </div>
+              </div>
+              <div class="quote" style="margin-top:12px">
+                <b>经验：</b>occupancy 高不等于就对了。<br />
+                block size 不对齐时，可能“看起来满了”，实际效率仍然吃亏。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">8. 典型例子 3</div>
+              <h2 style="margin-top:10px;">07_registers_private：坏 kernel 和好 kernel 的对比</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--pink)"></span>R008 / R001 / R002 / R012</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3>坏 kernel</h3>
+              <div class="code" style="margin-top:12px;">
+highRegisterPressureKernel
+分析 3 个 kernel | 3 个严重 | 0 个警告 | 3 个提示
+R008,R001,R002 ← registers, Blocks:3
+MT Regs: 77   ST Regs: 80   Shared: 0 B   MaxBlock: 512
+              </div>
+              <ul style="margin-top:12px">
+                <li>仍然是寄存器压力主导。</li>
+                <li>这里重点不是 shared memory，而是“变量太多”。</li>
+                <li>改动方向：压活跃变量、减少中间量、重构表达式。</li>
+              </ul>
+            </div>
+            <div class="card pad">
+              <h3>好 kernel</h3>
+              <div class="code" style="margin-top:12px;">
+vectorAddKernel / vectorMulKernel
+分析 3 个 kernel | 3 个严重 | 0 个警告 | 3 个提示
+R012 ← small kernel
+              </div>
+              <ul style="margin-top:12px">
+                <li>这两个 kernel 反而是对比样例：说明不是所有代码都很重。</li>
+                <li>如果 kernel 太小，最值得看的是融合和批处理。</li>
+                <li>从“坏 kernel vs 好 kernel”对照，最容易教会团队看报告。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card pad" style="margin-top:18px;">
+            <h3>R008 / R014 的正确理解</h3>
+            <div class="grid two" style="margin-top:12px;">
+              <div class="list-card">
+                <b class="cyan">R008</b>
+                <div class="small">stack frame / spill 证据。fatbin 里如果只看到 `.private_memory_size`，当前实现会把它当成 R008 证据，避免重复报警。</div>
+              </div>
+              <div class="list-card">
+                <b class="amber">R014</b>
+                <div class="small">独立 private memory 证据。只有能区分来源时才报 R014，不再把同一个字段再报一遍。</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">9. 实战经验</div>
+              <h2 style="margin-top:10px;">真正上手时，怎么用才稳？</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--lime)"></span>先定位，再优化，再回归</span>
+          </div>
+          <div class="grid two">
+            <div class="card pad">
+              <h3>建议的排查顺序</h3>
+              <div class="timeline" style="grid-template-columns:1fr; margin-top:12px;">
+                <div class="t"><div class="n">1</div><div class="txt">先看摘要里的最差 kernel，不要从最末尾的提示开始。</div></div>
+                <div class="t"><div class="n">2</div><div class="txt">先判断 limiting factor 是 registers、shared memory、waves 还是 threads。</div></div>
+                <div class="t"><div class="n">3</div><div class="txt">如果是源码，补 `--compiler-diagnostics`，把证据链做完整。</div></div>
+                <div class="t"><div class="n">4</div><div class="txt">对 block size 做几个离散点实验，不要只试一个值。</div></div>
+                <div class="t"><div class="n">5</div><div class="txt">修改后再跑同一个命令，确认规则数量真的下降。</div></div>
+              </div>
+            </div>
+            <div class="card pad">
+              <h3>常见坑</h3>
+              <ul>
+                <li><b>只看 occupancy 数字。</b> occupancy 高也可能形状不对。</li>
+                <li><b>把 R008 和 R014 当成两个独立问题。</b> 当前实现已经做了证据去重。</li>
+                <li><b>忽略 R013 的数据覆盖。</b> 没有 `memory_access_widths` 时，它不会凭空出现。</li>
+                <li><b>用一个样例概括所有 kernel。</b> 最好准备一个“坏样例 + 好样例”组合。</li>
+              </ul>
+              <div class="quote" style="margin-top:16px">
+                <b>一句话经验：</b><br />
+                先找瓶颈类，再找证据，再找改法。不要一上来就猜参数。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide">
+          <div class="headline">
+            <div>
+              <div class="eyebrow">10. 总结</div>
+              <h2 style="margin-top:10px;">你可以带走的 4 个结论</h2>
+            </div>
+            <span class="pill"><span class="dot" style="background:var(--cyan)"></span>静态诊断先行，profiling 兜底</span>
+          </div>
+          <div class="grid three">
+            <div class="card pad">
+              <h3>1. 先看资源瓶颈</h3>
+              <p style="margin-top:10px">寄存器、shared memory、wavefront 这些是最先该看的。</p>
+            </div>
+            <div class="card pad">
+              <h3>2. 规则不是噪音</h3>
+              <p style="margin-top:10px">规则背后是元数据和阈值，能稳定帮你做第一轮筛查。</p>
+            </div>
+            <div class="card pad">
+              <h3>3. 证据要分清</h3>
+              <p style="margin-top:10px">R008 / R014 / R013 都依赖数据来源，不能脱离证据看结论。</p>
+            </div>
+          </div>
+          <div class="card pad" style="margin-top:18px;">
+            <h3>最后一句话</h3>
+            <div class="quote" style="margin-top:12px">
+              MACA Kernel Doctor 的价值是：<b>把“慢”拆成可操作的诊断项</b>。<br />
+              这让你在真正跑 profiling 之前，就已经知道大概率要改哪里。
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="bottombar">
+        <div class="footer-note">MACA Kernel Doctor · HTML PPT · local deck</div>
+        <div class="footer-note">Press <span class="kbd">←</span>/<span class="kbd">→</span> to navigate · <span id="slideTitle">MACA Kernel Doctor</span></div>
+      </footer>
+    </div>
+
+    <script>
+      const slides = [...document.querySelectorAll(".slide")];
+      const progress = document.getElementById("progress");
+      const counter = document.getElementById("slideCounter");
+      const title = document.getElementById("slideTitle");
+      const titles = [
+        "封面",
+        "背景",
+        "行为对比",
+        "原理与触点",
+        "使用方式",
+        "规则体系",
+        "典型例子 1",
+        "典型例子 2",
+        "典型例子 3",
+        "实战经验",
+        "总结"
+      ];
+      let index = 0;
+
+      function clamp(n, min, max){ return Math.min(max, Math.max(min, n)); }
+      function render(){
+        slides.forEach((s, i) => s.classList.toggle("active", i === index));
+        counter.textContent = `${index + 1} / ${slides.length}`;
+        title.textContent = titles[index] || `Slide ${index + 1}`;
+        progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+        history.replaceState(null, "", `#${index + 1}`);
+        document.title = `MACA Kernel Doctor - ${titles[index] || index + 1}`;
+        window.scrollTo({top:0, behavior:"instant"});
+      }
+      function go(next){
+        index = clamp(next, 0, slides.length - 1);
+        render();
+      }
+      function readHash(){
+        const n = parseInt(location.hash.replace("#", ""), 10);
+        if (!Number.isNaN(n) && n >= 1 && n <= slides.length) index = n - 1;
+      }
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT","TEXTAREA"].includes((e.target && e.target.tagName) || "")) return;
+        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); go(index + 1); }
+        if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(index - 1); }
+        if (e.key === "Home") { e.preventDefault(); go(0); }
+        if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
+      });
+      window.addEventListener("hashchange", () => { readHash(); render(); });
+      readHash();
+      render();
+    </script>
+  </body>
+</html>

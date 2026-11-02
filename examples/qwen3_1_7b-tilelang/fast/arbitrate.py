@@ -79,8 +79,14 @@ def main():
                       "k_cache", "v_cache", "scale")}
 
     loaded = ref.Qwen3_1_7B.load(SafetensorsResource(str(args.ckpt), device=dev))
-    lay = loaded.layers[args.layer]
-    w = lay.constants
+    lay = getattr(loaded, f"layer{args.layer}")
+    # The layer's weights come from the layer's own reading: its resource is
+    # already subtreed to ``layer{i}``, so the bare declared name resolves.
+    read = lay.resource
+    w = {
+        name: read.load(name)
+        for name in ("gamma_in", "gamma_q", "gamma_k", "w_q", "w_k", "w_v", "w_o")
+    }
 
     # both sides take activations alone; each fills its own weights from its own
     # reading of the same checkpoint, which is what makes the comparison fair

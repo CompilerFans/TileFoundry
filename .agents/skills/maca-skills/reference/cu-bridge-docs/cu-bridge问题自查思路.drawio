@@ -1,0 +1,341 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.0.6 Chrome/138.0.7204.100 Electron/37.2.3 Safari/537.36" version="28.0.6">
+  <diagram name="第 1 页" id="4UkymmEkwU04o6RVMOHt">
+    <mxGraphModel dx="6201" dy="1202" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="NultBuykvLS0eB0LgphL-1" value="我有一个问题" style="ellipse;whiteSpace=wrap;html=1;align=center;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};treeFolding=1;treeMoving=1;" parent="1" vertex="1">
+          <mxGeometry x="-3408" y="565" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-4" value="我用cu-bridge编译了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-3080" y="780" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-5" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-1" target="NultBuykvLS0eB0LgphL-4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="210" y="625" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-7" value="cu-bridge我不会用" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2410" y="30" width="140" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-8" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-1" target="NultBuykvLS0eB0LgphL-7" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="260" y="340" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-9" value="群公告，群文档，oadriver都有相应的资料" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1875" y="30" width="270" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-10" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-7" target="NultBuykvLS0eB0LgphL-9" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="440" y="150" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-11" value="cu-bridge怎么安装？" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1860" y="120" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-12" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-7" target="NultBuykvLS0eB0LgphL-11" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="230" y="357" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="110" y="320" />
+              <mxPoint x="150" y="340" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-13" value="我要用的cuda feateur或者acl 库，是否支持？" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2510" y="360" width="290" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-14" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-1" target="NultBuykvLS0eB0LgphL-13" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="460" y="422" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="100" y="320" />
+              <mxPoint x="236" y="292" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-17" value="编译报错了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2840" y="720" width="100" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-18" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-4" target="NultBuykvLS0eB0LgphL-17" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-20" y="760" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-22" value="编译成功了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2510" y="1040" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-23" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=0.997;exitY=0.616;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="NultBuykvLS0eB0LgphL-4" target="NultBuykvLS0eB0LgphL-22" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-20" y="890" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-130" y="780" />
+              <mxPoint x="-140" y="780" />
+              <mxPoint x="-140" y="780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-24" value="运行报错了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2050" y="1000" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-25" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-22" target="NultBuykvLS0eB0LgphL-24" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="280" y="880" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="120" y="920" />
+              <mxPoint x="110" y="930" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-26" value="运行成功了，恭喜！！！" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1860" y="1090" width="180" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-27" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-22" target="NultBuykvLS0eB0LgphL-26" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="250" y="1040" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-28" value="缺少某些动态库" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1835" y="940" width="130" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-29" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-24" target="NultBuykvLS0eB0LgphL-28" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="530" y="740" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="280" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-32" value="export MXLOG_LEVEL=debug,运行下，是否有maca的log" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1810" y="1020" width="350" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-33" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-24" target="NultBuykvLS0eB0LgphL-32" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="330" y="892" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-39" value="是cuda的吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1620" y="890" width="110" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-40" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-28" target="NultBuykvLS0eB0LgphL-39" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1210" y="820" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-1250" y="820" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-41" value="是maca的吗？" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1580" y="970" width="120" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-42" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=0.998;exitY=0.602;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="NultBuykvLS0eB0LgphL-28" target="NultBuykvLS0eB0LgphL-41" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1230" y="880" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-43" value="可能是编译命令没有转换，或者转换错误了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1370" y="880" width="270" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-44" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=0.981;exitY=0.307;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="NultBuykvLS0eB0LgphL-39" target="NultBuykvLS0eB0LgphL-43" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1110" y="774" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-51" value="是cmake阶段报错了吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2540" y="640" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-52" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-17" target="NultBuykvLS0eB0LgphL-51" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1780" y="422" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-1910" y="460" />
+              <mxPoint x="-1920" y="470" />
+              <mxPoint x="-1890" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-53" value="是make阶段报错了吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2530" y="730" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-54" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-17" target="NultBuykvLS0eB0LgphL-53" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1640" y="472" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-55" value="我没有使用cmake/nijia/make" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2430" y="810" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-56" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-17" target="NultBuykvLS0eB0LgphL-55" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1700" y="602" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-1920" y="480" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-57" value="CUDA_PATH 配置对了吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1960" y="620" width="180" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-58" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-51" target="NultBuykvLS0eB0LgphL-57" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1550" y="320" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-59" value="某一条编译命令报错了" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2290" y="720" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-60" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1.001;exitY=0.607;exitDx=0;exitDy=0;exitPerimeter=0;" parent="1" source="NultBuykvLS0eB0LgphL-53" target="NultBuykvLS0eB0LgphL-59" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1570" y="476" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-61" value="请确认编译报错的命令的原始命令和cu-bridge转化后的命令，可以export WCUDA_DEBUG 和给make 添加VERBOSE=1等选项，查看" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2060" y="710" width="750" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-62" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-59" target="NultBuykvLS0eB0LgphL-61" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1490" y="470" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-65" value="在cu-bridge按安装目录下搜索，相关API函数名或者acl库的头文件，如果能找到一般都是支持的，如果找不到一般都是不支持的" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2100" y="350" width="720" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-66" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-13" target="NultBuykvLS0eB0LgphL-65" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2040" y="282" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-2140" y="310" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-67" value="找你身边用过的同事咨询下" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1595" y="120" width="190" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="NultBuykvLS0eB0LgphL-68" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-11" target="NultBuykvLS0eB0LgphL-67" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1670" y="154.99999999999977" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nAQdIF7IDTHJ9IsFvubN-1" value="用了mcPytorch了吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2020" y="810" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="nAQdIF7IDTHJ9IsFvubN-2" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.25;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-55" target="nAQdIF7IDTHJ9IsFvubN-1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2067" y="702" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nAQdIF7IDTHJ9IsFvubN-3" value="找torch组问下" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1774" y="800" width="120" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="nAQdIF7IDTHJ9IsFvubN-4" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="nAQdIF7IDTHJ9IsFvubN-1" target="nAQdIF7IDTHJ9IsFvubN-3" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1770" y="682" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-1910" y="680" />
+              <mxPoint x="-1910" y="670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x8ksYeQWADVpWFliyk7T-2" value="我用的host编译比较小众，如何处理" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2470" y="170" width="240" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x8ksYeQWADVpWFliyk7T-3" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-1" target="x8ksYeQWADVpWFliyk7T-2" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2270" y="635" as="sourcePoint" />
+            <mxPoint x="-2150" y="119.99999999999977" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="-2800" y="545" />
+              <mxPoint x="-2140" y="150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="x8ksYeQWADVpWFliyk7T-4" value="找到link.json，参考其中的c++/g++等自行添加" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-1915" y="190" width="290" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="x8ksYeQWADVpWFliyk7T-5" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.25;exitDx=0;exitDy=0;" parent="1" source="x8ksYeQWADVpWFliyk7T-2" target="x8ksYeQWADVpWFliyk7T-4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2090" y="232" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-1" value="需要安装cuda toolkit吗" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-3020" y="570" width="170" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-2" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="NultBuykvLS0eB0LgphL-1" target="kQwR-24G0au49PbcLlVc-1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2730" y="482" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-4" value="cmake工程" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2310" y="450" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-5" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="kQwR-24G0au49PbcLlVc-1" target="kQwR-24G0au49PbcLlVc-4" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2290" y="430" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-12" value="" style="edgeStyle=entityRelationEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;" parent="1" source="kQwR-24G0au49PbcLlVc-6" target="kQwR-24G0au49PbcLlVc-11" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-6" value="make工程" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2290" y="550" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-7" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="kQwR-24G0au49PbcLlVc-1" target="kQwR-24G0au49PbcLlVc-6" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2360" y="630" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-9" value="export CUCC_CMAKE_ENTRY=2的场景下，不用安装，但支持有限，有问题的场景下，回退到另外一种情况" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2110" y="430" width="620" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-10" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="kQwR-24G0au49PbcLlVc-4" target="kQwR-24G0au49PbcLlVc-9" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2060" y="450" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-2150" y="430" />
+              <mxPoint x="-2090" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-11" value="一般不需要" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;strokeWidth=1;autosize=1;spacing=4;" parent="1" vertex="1">
+          <mxGeometry x="-2010" y="550" width="90" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-14" value="请安装cuda tookit，并不要设置CUCC_CMAKE_ENTRY" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" parent="1" vertex="1">
+          <mxGeometry x="-2095" y="480" width="340" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="kQwR-24G0au49PbcLlVc-15" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="kQwR-24G0au49PbcLlVc-4" target="kQwR-24G0au49PbcLlVc-14" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1920" y="512" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-1" value="cmake相关" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" vertex="1" parent="1">
+          <mxGeometry x="-2460" y="250" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-2" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" target="8FI2uEt0DrSsGqG8dpTJ-1" parent="1" source="NultBuykvLS0eB0LgphL-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2420" y="252" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-3" value="可以在cmakelists中给nvcc添加，mxcc的编译选项吗？" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" vertex="1" parent="1">
+          <mxGeometry x="-2235" y="250" width="330" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-4" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" target="8FI2uEt0DrSsGqG8dpTJ-3" parent="1" source="8FI2uEt0DrSsGqG8dpTJ-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2250" y="277" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-5" value="可以尝试在&lt;span style=&quot;background-color: transparent;&quot;&gt;enable_language( CUDA) 后&lt;/span&gt;&lt;div&gt;set( CMAKE_CUDA_FLAGS xx)&lt;/div&gt;" style="whiteSpace=wrap;html=1;rounded=1;arcSize=50;align=center;verticalAlign=middle;strokeWidth=1;autosize=1;spacing=4;treeFolding=1;treeMoving=1;newEdgeStyle={&quot;edgeStyle&quot;:&quot;entityRelationEdgeStyle&quot;,&quot;startArrow&quot;:&quot;none&quot;,&quot;endArrow&quot;:&quot;none&quot;,&quot;segment&quot;:10,&quot;curved&quot;:1,&quot;sourcePerimeterSpacing&quot;:0,&quot;targetPerimeterSpacing&quot;:0};" vertex="1" parent="1">
+          <mxGeometry x="-1790" y="240" width="310" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="8FI2uEt0DrSsGqG8dpTJ-6" value="" style="edgeStyle=entityRelationEdgeStyle;startArrow=none;endArrow=none;segment=10;curved=1;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;rounded=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" edge="1" target="8FI2uEt0DrSsGqG8dpTJ-5" parent="1" source="8FI2uEt0DrSsGqG8dpTJ-3">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-1920" y="265" as="sourcePoint" />
+            <Array as="points">
+              <mxPoint x="-1910" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

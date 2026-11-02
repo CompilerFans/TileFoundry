@@ -1,0 +1,32 @@
+// 12_save_temps.maca
+// 示例：展示如何使用 --save-temps 选项保存中间文件
+//
+// 使用方法:
+//   maca-kt 12_save_temps.maca --save-temps           # 保存中间文件
+//   maca-kt 12_save_temps.maca --save-temps --no-color # 无彩色输出
+//
+// 预期输出:
+//   - 12_save_temps_save_temps/ 目录，包含:
+//     - 12_save_temps.o (目标文件)
+//     - 其他中间文件 (IR, 预处理输出等)
+//   - 同时进行 kernel 分析
+
+#include <mcr/maca.h>
+
+__global__ void computeKernel(float* data, int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid < n) {
+        float val = data[tid];
+        data[tid] = val * val + sqrt(val);
+    }
+}
+
+int main() {
+    float *d_data;
+    int n = 1024;
+    mcMalloc(&d_data, n * sizeof(float));
+    computeKernel<<<1, 256>>>(d_data, n);
+    mcDeviceSynchronize();
+    mcFree(d_data);
+    return 0;
+}

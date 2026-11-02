@@ -1,0 +1,4 @@
+interface:
+  display_name: "mcBLAS API 参考"
+  short_description: "mcBLAS API lookup"
+  default_prompt: "Use $maca-mcblas-api as an API-lookup satellite under $maca-kernel-dev-and-opt when the workflow has narrowed to mcBLAS APIs. Search the packaged reference text, cite page markers, and answer in Chinese unless requested otherwise."

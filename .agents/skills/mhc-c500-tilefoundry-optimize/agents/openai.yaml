@@ -1,0 +1,4 @@
+interface:
+  display_name: "MHC C500 TileFoundry 优化"
+  short_description: "MHC pre 与 RMSNorm 的 C500 结构调优、runtime twin 验证和可追溯性能对比"
+  default_prompt: "使用 $mhc-c500-tilefoundry-optimize 优化 MHC pre / RMSNorm，并保存 HIR、runtime twin、TileLang 中间产物及逐轮性能证据。"
