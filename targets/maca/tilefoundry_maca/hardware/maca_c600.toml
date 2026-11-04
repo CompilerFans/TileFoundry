@@ -11,7 +11,7 @@ value = "c600"
 unit = "name"
 origin = "vendor"
 source = "https://www.metax-tech.com/"
-conditions = "MetaX C600 analysis product"
+conditions = "MetaX C600-A (MXC600-A) analysis product; the maca-perf-model names this row C600"
 
 [facts.compute.sm_count]
 value = 32
@@ -28,11 +28,11 @@ source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
 conditions = "no clock is published through torch; mx-smi --show-clock on MXC600-A (2026-10-27) reads 504 MHz idle and 1475 MHz under mxvs load. 1.5 GHz stays a rounded estimate used only to derive shared-memory and scalar-service rates"
 
 [facts.memory.hbm.capacity]
-value = 68719476736
+value = 77191970816
 unit = "byte"
 origin = "estimated"
-source = "C600 product class (64 GiB); not confirmed on hardware"
-conditions = "not used by the roofline; mx-smi --show-hwinfo on MXC600-A (2026-10-27) reports HBM3e 72 GB (decimal), consistent with this 64 GiB class estimate; exact usable capacity is not confirmed"
+source = "C600U measured 72 GiB class (same product class); the product table states 72 GB"
+conditions = "not used by the roofline; mx-smi --show-hwinfo on MXC600-A (2026-10-27) reports HBM3e 72 GB, and exact usable capacity is not confirmed"
 
 [facts.memory.hbm.owner]
 value = "target"

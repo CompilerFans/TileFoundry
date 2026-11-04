@@ -1,0 +1,131 @@
+[spec]
+schema = "tilefoundry.cuda.device/v3"
+kind = "device"
+id = "maca.c588"
+
+[compatibility]
+architectures = ["maca.xcore1000"]
+
+[facts.identity.name]
+value = "c588"
+unit = "name"
+origin = "vendor"
+source = "https://www.metax-tech.com/"
+conditions = "MetaX C588 analysis product (xcore1000, 104 AP)"
+
+[facts.compute.sm_count]
+value = 104
+unit = "count"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 row"
+conditions = "104 APs"
+
+[facts.compute.sm_clock_hz]
+value = 1875000000
+unit = "Hz"
+origin = "derived"
+source = "BF16 peak ratio to C500 (300/240) applied to the C500 1.5 GHz estimate"
+conditions = "the product table publishes no clock; 1.875 GHz is used only to derive shared-memory and scalar-service rates. The table's FP32 row (39 against C500's 30 TFLOPS) would imply 1.95 GHz instead"
+
+[facts.memory.hbm.capacity]
+value = 68719476736
+unit = "byte"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 64 GB"
+conditions = "recorded as the 64 GiB class, matching the C500 document; not used by the roofline and not confirmed on hardware"
+
+[facts.memory.hbm.owner]
+value = "target"
+unit = "name"
+origin = "derived"
+source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
+conditions = "one HBM pool shared by all APs of this single-device target"
+
+[facts.memory.hbm.bandwidth]
+value = 1843200000000
+unit = "byte/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 1.8 TB/s; 16ch x 256b x 3.6 Gbps"
+conditions = "Design peak (vendor nominal). No C588 measurement is recorded; the C500 measured envelope (read-only 1624, torch-add 1490.5 GB/s) is the same HBM class and the closest cross-check. The roofline denominator is the design peak."
+
+[facts.memory.gmem.latency]
+value = 600
+unit = "ns"
+origin = "estimated"
+source = "C500 estimate (same xcore1000 family)"
+conditions = "not measured; replace with a pointer-chase on this SKU when available"
+
+[facts.memory.l2.capacity]
+value = 8388608
+unit = "byte"
+origin = "reference"
+source = "maca-perf-model skill: xcore1000 L2 = 8 MiB"
+conditions = "8 MiB per device"
+
+[facts.memory.l2.bandwidth]
+status = "unavailable"
+conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
+
+[facts.throughput.f32]
+value = 39000000000000
+unit = "flop/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 FP32 39 TFLOPS"
+conditions = "Nominal FP32 (FFMA) peak; the roofline prices f32 multiplies at this rate."
+
+[facts.throughput.tf32]
+value = 150000000000000
+unit = "flop/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 TF32 150 TFLOPS"
+conditions = "Nominal TF32; half the BF16 peak, the 16x16x8 against 16x16x16 issue rule confirmed on C600. The FFMA fact above is not this rate."
+
+[facts.throughput.f16]
+value = 300000000000000
+unit = "flop/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 FP16/BF16 300 TFLOPS"
+conditions = "Nominal 16x16x16 MMA peak; FP16 shares the BF16 issue rate"
+
+[facts.throughput.bf16]
+value = 300000000000000
+unit = "flop/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): C588 FP16/BF16 300 TFLOPS"
+conditions = "Nominal 16x16x16 MMA peak. INT8 600 TOPS uses the same 16x16x16 MMA at two ops per MAC and has no schema key; there is no native FP8 MMA on xcore1000"
+
+[facts.throughput.fp8e4m3]
+status = "unavailable"
+conditions = "no native FP8 MMA on xcore1000; FP8 is emulated by BF16 on this architecture"
+
+[facts.throughput.f4e2m1]
+status = "unavailable"
+conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
+
+[facts.service.integer]
+value = 120000000000
+unit = "op/s"
+origin = "derived"
+source = "64 integer results/clock/AP x 1.875 GHz"
+conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
+
+[facts.service.predicate]
+value = 120000000000
+unit = "op/s"
+origin = "derived"
+source = "64 predicate results/clock/AP x 1.875 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.select]
+value = 120000000000
+unit = "op/s"
+origin = "derived"
+source = "64 select results/clock/AP x 1.875 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.special]
+value = 30000000000
+unit = "op/s"
+origin = "derived"
+source = "16 special results/clock/AP x 1.875 GHz"
+conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"

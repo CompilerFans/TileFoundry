@@ -31,9 +31,17 @@ pass it to `compile`/`scaffold` expecting CUDA or MACA C output.
 | product | arch id | APs | L2 | HBM design | HBM measured (rw / read) | BF16/FP16 design | FP8/INT8 design |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `maca.c500` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | 1490.5 / 1624 GB/s | 240 TFLOPS | unavailable |
-| `maca.c600` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | unavailable |
+| `maca.c550` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | — | 280 TFLOPS | unavailable |
+| `maca.c588` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | — | 300 TFLOPS | unavailable |
+| `maca.c600` (C600-A) | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | unavailable |
+| `maca.c600pl` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | — | 206.45 TFLOPS | unavailable |
 | `maca.c600u` | `maca.xcore1600` | 28 | 2 MiB | 2048 GB/s | 1482.0 / 1628.5 GB/s | 219.05 TFLOPS | 438.1 TFLOPS |
 | `maca.c600ul` | `maca.xcore1600` | 32 | 2 MiB | 2048 GB/s | 1482.0 est / — | 275.25 TFLOPS | 550.5 TFLOPS |
+
+`maca.c600` is the C600-A product; `maca-perf-model` names that row C600. The
+C550, C588 and C600-PL rows state the MetaX product table (2026-11-04) values
+and carry no measurement of their own: their clocks are derived from the peak
+ratios and are used only for the shared-memory and scalar-service facts.
 
 Architecture documents also state: `max_threads_per_cta = 2048`,
 `max_threads_per_warp = 64`, `max_warps_per_cta = 32`,
@@ -73,9 +81,10 @@ wave, occupancy), and `torch.cuda.get_device_properties(0)` on an MXC600-U
 Every fact states `origin` (`vendor`, `measured`, `reference`, `derived`,
 `estimated`) and `conditions`. On `maca.c600u` the 1900 MHz XCORE clock
 (`mx-smi --show-clock`) and the 800 ns HBM latency (pointer-chase: 769-822 ns at
-1-4 chains/AP, L2-resident 308-323 ns) are measured. The C500/C600/C600UL
-clocks and latencies, and the 128 B/clock/AP shared-memory rate, remain
-estimates.
+1-4 chains/AP, L2-resident 308-323 ns) are measured. The C500/C550/C588/
+C600/C600-PL/C600UL clocks and latencies, and the 128 B/clock/AP shared-memory
+rate, remain estimates; the C550/C588/C600-PL clocks are derived from their
+peak ratios to C500/C600.
 
 ## 3. What the analysis reads
 
@@ -100,7 +109,7 @@ The target is discoverable through the same agent-facing surfaces as the
 shipped ones:
 
 ```sh
-tilefoundry target list          # MacaTarget("maca.c500|c600|c600u|c600ul")
+tilefoundry target list          # MacaTarget("maca.c500|c550|c588|c600|c600pl|c600u|c600ul")
 tilefoundry target show maca.c600u
 tilefoundry spec maca/target     # this page
 ```

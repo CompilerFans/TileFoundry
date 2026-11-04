@@ -1,6 +1,7 @@
 # TileFoundry MACA targets
 
-Analysis-only targets for MetaX MACA devices (C500 / C600 / C600U / C600UL).
+Analysis-only targets for MetaX MACA devices (C500 / C550 / C588 / C600 /
+C600-PL / C600U / C600UL).
 They reuse TileFoundry's CUDA **fact** schema and projections (topology,
 memory hierarchy, compute/service rates) and install MACA hardware documents,
 so `tilefoundry analyze` can price a MACA-C or mcTileLang kernel against MACA
@@ -14,7 +15,7 @@ The agent-facing page is a spec, not a wiki:
 ```sh
 pip install "tilefoundry[maca]"          # or: pip install -e targets/maca --no-deps
 tilefoundry spec maca/target             # sections: products, model, workflow, caveats
-tilefoundry target list                  # MacaTarget("maca.c500|c600|c600u|c600ul")
+tilefoundry target list                  # MacaTarget("maca.c500|c550|c588|c600|c600pl|c600u|c600ul")
 tilefoundry target show maca.c600u       # every fact and its evidence
 ```
 
@@ -23,9 +24,19 @@ tilefoundry target show maca.c600u       # every fact and its evidence
 | id | arch | APs | L2 | HBM design | HBM measured (rw / read) | BF16/FP16 design | TF32 design (derived) | FP8 design | INT8 (doc; = FP8 rate) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `maca.c500` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | 1490.5 / 1624 GB/s | 240 TFLOPS | 120 TFLOPS | unavailable (emulated) | 480 TOPS |
-| `maca.c600` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | 96.675 TFLOPS | unavailable (emulated) | 386.7 TOPS |
+| `maca.c550` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | — | 280 TFLOPS | 140 TFLOPS | unavailable (emulated) | 560 TOPS |
+| `maca.c588` | `maca.xcore1000` | 104 | 8 MiB | 1843.2 GB/s | — | 300 TFLOPS | 150 TFLOPS | unavailable (emulated) | 600 TOPS |
+| `maca.c600` (C600-A) | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | 1000.6 / 979.9 GB/s | 193.35 TFLOPS | 96.675 TFLOPS | unavailable (emulated) | 386.7 TOPS |
+| `maca.c600pl` | `maca.xcore1500` | 32 | 2 MiB | 1638 GB/s | — | 206.45 TFLOPS | 103.2 TFLOPS | unavailable (emulated) | 412.85 TOPS |
 | `maca.c600u` | `maca.xcore1600` | 28 | 2 MiB | 2048 GB/s | 1482.0 / 1628.5 GB/s | 219.05 TFLOPS | 109.525 TFLOPS | 438.1 TFLOPS | 438.1 TOPS |
 | `maca.c600ul` | `maca.xcore1600` | 32 | 2 MiB | 2048 GB/s | 1482.0 est / — | 275.25 TFLOPS | 137.625 TFLOPS | 550.5 TFLOPS | 550.5 TOPS |
+
+`maca.c600` is the C600-A product; the `maca-perf-model` skill names that row
+C600, and the product table rounds its BF16/TF32 peaks to 192.8/96.4 TFLOPS
+(within 0.3% of the recorded values). C550, C588 and C600-PL state the values
+of the MetaX product table (2026-11-04); none of the three has a measurement of
+its own, so their clocks are derived from the peak ratios and their measured
+columns are empty.
 
 Every fact carries `origin` (`vendor`, `measured`, `reference`, `derived`,
 `estimated`) and `conditions`. Following the NVIDIA target's convention, the
@@ -52,8 +63,9 @@ the measured column above), never substituted into a design fact:
 - Machine state: C600U 1900 MHz (`mx-smi --show-clock`) and 800 ns HBM latency
   (pointer chase) are measured; C600UL inherits them as estimates; C600 reads
   504 MHz idle / 1475 MHz under load (`mx-smi --show-clock`, 2026-10-27) with
-  its HBM latency still an estimate; C500 clocks and latencies remain
-  estimates.
+  its HBM latency still an estimate; C500/C550/C588/C600-PL clocks and
+  latencies remain estimates, the new SKUs' clocks derived from their peak
+  ratios to C500/C600.
 
 INT8 peaks are documented for reference only: the CUDA fact schema has no
 `int8` throughput key and the IR has no `i8` dtype, so the analysis prices
