@@ -110,32 +110,46 @@ def parallel_units(target: CudaTarget, unit: str) -> int:
         ) from None
 
 
-def _asked(target: CudaTarget, query: object) -> tuple[str, int, int | None]:
-    """A query's level, running units and bytes in flight; only ``cta`` counts fewer."""
-    unit, active, inflight = (*query, None)[:3] if isinstance(query, tuple) else (query, None, None)
+def _asked(target: CudaTarget, query: object) -> tuple[str, int, int | None, int]:
+    """A query's level, running units, bytes in flight, and units per physical.
+
+    Only ``cta`` counts fewer than the deployment's unit capacity, and that
+    capacity is the physical unit count times how many units one physical unit
+    holds at once.
+    """
+    if isinstance(query, tuple):
+        unit, active, inflight, resident = (*query, None, None, 1)[:4]
+    else:
+        unit, active, inflight, resident = query, None, None, 1
     unit = "cta" if unit is None else str(unit)
-    share = parallel_units(target, unit)
-    if active is None or unit != "cta":
-        return unit, share, None
-    return unit, min(active, share), inflight
+    resident = 1 if resident is None else int(resident)
+    capacity = parallel_units(target, unit) * resident
+    if active is None:
+        return unit, capacity, None, resident
+    return unit, min(active, capacity), inflight, resident
 
 
 def rates(
-    target: CudaTarget, unit: str, active: int, inflight: int | None = None
+    target: CudaTarget,
+    unit: str,
+    active: int,
+    inflight: int | None = None,
 ) -> PerformanceServiceFacts:
     """What *active* units of *unit* get through together, by kind of work.
 
     The one source of every CUDA rate: the roofline reads it whole and the
     timeline divides it among the *active* units. Float, service and
-    shared-memory rates are the deployment's in proportion to the units that
-    run. Global memory is the HBM peak, but by Little's law one CTA keeping
-    *inflight* bytes in flight moves no more than *inflight* over the device's
-    global-memory latency; a device stating no latency has no such cap.
+    shared-memory rates are the deployment's in proportion to the physical
+    units those *active* units occupy, so a partial wave does not buy more
+    than it fills. Global memory is the HBM peak, but by Little's law one CTA
+    keeping *inflight* bytes in flight moves no more than *inflight* over the
+    device's global-memory latency; no stated latency means no such cap.
     """
     architecture = target.architecture
     device = target.device
     cards = _cards(target)
-    share = parallel_units(target, unit)
+    physical = parallel_units(target, unit)
+    used = min(active, physical)
     gmem = device.hbm_bandwidth_bytes_per_second * cards
     if unit == "cta" and inflight and device.gmem_latency_ns is not None:
         gmem = min(gmem, inflight * active * 1_000_000_000 // device.gmem_latency_ns)
@@ -149,19 +163,19 @@ def rates(
             * device.sm_clock_hz
             * device.sm_count
             * cards
-            * active
-            // share
+            * used
+            // physical
         )
         bandwidth.append(("smem", smem))
     return PerformanceServiceFacts(
         unit_flops=tuple(
-            (dtype, peak * cards * active // share)
+            (dtype, peak * cards * used // physical)
             for dtype, peak in sorted(
                 device.dense_flops_per_second.items(), key=lambda item: item[0].name
             )
         ),
         unit_ops=tuple(
-            (kind, rate * device.sm_count * cards * active // share)
+            (kind, rate * device.sm_count * cards * used // physical)
             for kind, rate in sorted(device.service_ops_per_second.items())
         ),
         unit_bandwidth=tuple(bandwidth),
@@ -174,7 +188,8 @@ def throughput(target: CudaTarget, query: object = None) -> ThroughputFacts:
 
     Asked about no level, the whole deployment; the bound reads global traffic.
     """
-    whole = rates(target, *_asked(target, query))
+    unit, active, inflight, _resident = _asked(target, query)
+    whole = rates(target, unit, active, inflight)
     return ThroughputFacts(
         peak_flops_per_second=whole.unit_flops,
         memory_bandwidth_bytes_per_second=whole.bandwidth("gmem"),
@@ -184,7 +199,7 @@ def throughput(target: CudaTarget, query: object = None) -> ThroughputFacts:
 
 def performance_service(target: CudaTarget, query: object = None) -> PerformanceServiceFacts:
     """What one unit of the level asked about gets through: `rates` among its active units."""
-    unit, active, inflight = _asked(target, query)
+    unit, active, inflight, _resident = _asked(target, query)
     whole = rates(target, unit, active, inflight)
     return PerformanceServiceFacts(
         unit_flops=tuple((dtype, rate // active) for dtype, rate in whole.unit_flops),

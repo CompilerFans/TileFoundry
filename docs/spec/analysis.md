@@ -287,7 +287,7 @@ class RegionMemoryMetadata(IRMetadata):
 ##### `Traffic`
 
 ```python
-class Spread[V]:
+class Spread(Generic[V]):
     """One quantity, whole and as one unit of each topology level holds it.
 
     Attributes:
@@ -301,7 +301,7 @@ class Spread[V]:
     per_unit: tuple[V, ...] = ()
 
 
-class Breakdown[V]:
+class Breakdown(Generic[V]):
     """One category's quantities, split by kind."""
 
     kinds: tuple[tuple[str, Spread[V]], ...] = ()
@@ -1175,10 +1175,11 @@ class ThroughputFacts:
 ```
 
 Roofline asks for `ThroughputFacts` with the query
-`(topology_level, active, inflight)`, where `active` is the most positions the
-Function's meshes run at that level and `inflight` is a Call's bytes in flight,
-as performance states them; the Function uses the most any of its own Calls
-keeps, so its bound stays a lower bound. A call into another definition is not
+`(topology_level, active, inflight, resident)`, where `active` is the most
+positions the Function's meshes run at that level, `inflight` is a Call's bytes
+in flight, and `resident` is how many units of that level one physical unit
+holds at once, all as performance states them; the Function uses the most any
+of its own Calls keeps, so its bound stays a lower bound. A call into another definition is not
 an access and keeps nothing in flight: that definition prices its own. The rates are those of the units the program
 runs, and a query of no level is the whole deployment. What one unit gets through is a separate projection, read
 by `performance` rather than by `roofline`: work that is not floating point at
@@ -1263,13 +1264,16 @@ its full form as defined in that family's section.
     `ComputeCostMetadata.flops` by `unit_flops`, of `service` by `unit_ops`, and
     of the bytes at each storage level by `unit_bandwidth`, all at the level it
     was asked about, for the Function's active units: performance asks for
-    `PerformanceServiceFacts` with `(topology_level, active, inflight)`, `active`
-    capped at the level's `max_physical_units`. `inflight` is the bytes one
+    `PerformanceServiceFacts` with `(topology_level, active, inflight, resident)`,
+    `active` capped at the level's `max_physical_units` times `resident`, where
+    `resident` and `inflight` come from `PerformanceOptions`; the model states
+    one unit per physical unit and one outstanding access per thread when the
+    caller states nothing. `inflight` is the bytes one
     parallel unit keeps in flight for the occurrence: an asynchronous copy
     (`category="async"`, such as TMA or `cp.async`) keeps one unit's bytes at
     `bandwidth_level` times the slots its buffer declares, and any other access
-    16 bytes per thread of the unit, as many threads as the finest level allows
-    when the program states none. At `bandwidth_level`, one unit's bytes are
+    16 bytes per outstanding access per thread of the unit, as many threads as
+    the finest level allows when the program states none. At `bandwidth_level`, one unit's bytes are
     the occurrence's footprint `logical` bytes, reads and writes as one count,
     divided among the positions that window holds -- its executing positions,
     capped at `active` -- and rounded up; the roofline reads the same footprint.
@@ -1374,7 +1378,7 @@ Function summary fields are:
 
 | Field | How it is computed | Reads the target |
 |---|---|---|
-| `timeline` | `[0, local makespan * waves)`, where the local makespan is the end of the CTA-local timeline, or zero with no work, and `waves` is `ceil(N / P)`: `N` is the most positions the Function's meshes run at the level selected by `TopologyFacts.parallel_level` and `P` is that level's `max_physical_units`. Its duration is the prediction; `waves` is not a field. | `TopologyFacts` |
+| `timeline` | `[0, local makespan * waves)`, where the local makespan is the end of the CTA-local timeline, or zero with no work, and `waves` is `ceil(N / (P * R))`: `N` is the most positions the Function's meshes run at the level selected by `TopologyFacts.parallel_level`, `P` is that level's `max_physical_units`, and `R` is `PerformanceOptions.resident_units_per_physical`. On the entry, the duration is the greater of that whole-grid time and the Function's `RooflineMetadata.ideal_ns`, which is also a whole-grid bound; a non-entry summary has no roofline floor. `waves` is not a field. | `TopologyFacts` |
 
 Occurrence intervals remain CTA-local. They are not copied once per wave, and
 neither the executing positions nor `max_physical_units` changes them. The capacity
@@ -1382,6 +1386,31 @@ neither the executing positions nor `max_physical_units` changes them. The capac
 compiler policy. The
 aggregate itself is stated once in [target §11](./target.md#11-target-facts-projection),
 because `memory` reads it too.
+
+The family reads one caller option, and its defaults are the structural
+assumptions above:
+
+```python
+class PerformanceOptions:
+    """How one physical unit is filled, and how far one thread's access reaches.
+
+    Attributes:
+        resident_units_per_physical: attribute; Units of the selected level one physical unit holds at once.
+        accesses_in_flight_per_thread: attribute; Synchronous accesses one thread keeps outstanding.
+    """
+
+    resident_units_per_physical: int = 1
+    accesses_in_flight_per_thread: int = 1
+```
+
+Both fields MUST be positive integers when the caller states them, and roofline
+reads the same option because it prices the same in-flight bytes. `resident` is
+the residency the compiled kernel achieves, not the architecture's structural
+ceiling: the thread count bounds it and register or shared-memory use can put
+the achieved value below that bound. `wave` still states the program's positions
+against `max_physical_units`, not the capacity the two fields fill: it is a
+placement statement, and the prediction is exact for the model the options
+state.
 
 Requesting performance adds this Function verdict to the summary:
 

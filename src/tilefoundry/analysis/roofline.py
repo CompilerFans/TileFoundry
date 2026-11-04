@@ -23,6 +23,7 @@ from .metadata import (
     RegionMemoryMetadata,
     RooflineMetadata,
 )
+from .performance import PerformanceOptions
 from .visitor import AnalyzeContext
 
 SELECTOR = "roofline"
@@ -127,12 +128,16 @@ class RooflineVisitor(ValuationVisitor[None]):
     into another definition is not an access: that definition prices its own.
     """
 
-    def __init__(self, query) -> None:
+    def __init__(self, query, options: PerformanceOptions) -> None:
         super().__init__()
-        self.query, self.inflight = query, 0
+        self.query, self.inflight, self.options = query, 0, options
 
     def facts(self, ctx: AnalyzeContext, inflight: int | None) -> ThroughputFacts:
-        query = None if self.query is None else (*self.query, inflight)
+        query = (
+            None
+            if self.query is None
+            else (*self.query, inflight, self.options.resident_units_per_physical)
+        )
         return ctx.target.get_facts(ThroughputFacts, query)
 
     def default_visit_leaf(
@@ -154,7 +159,17 @@ class RooflineVisitor(ValuationVisitor[None]):
             )
         level = ctx.target.get_facts(ThroughputFacts).bandwidth_level
         callee = ctx._callee_context(expr) is not None
-        inflight = None if callee else inflight_bytes(expr, ctx.scope, ctx.target, level)
+        inflight = (
+            None
+            if callee
+            else inflight_bytes(
+                expr,
+                ctx.scope,
+                ctx.target,
+                level,
+                accesses_per_thread=self.options.accesses_in_flight_per_thread,
+            )
+        )
         self.inflight = max(self.inflight, inflight or 0)
         attach(expr, _cost_bound(cost, moved, self.facts(ctx, inflight)))
 
@@ -165,7 +180,14 @@ def analyze_roofline(
 ) -> None:
     """Attach a bound to every Call and the normalized Function."""
     unit = context.topology_level
-    visitor = RooflineVisitor(None if unit is None else (unit, context.scope.active_positions(unit)))
+    options = (
+        context.options
+        if isinstance(context.options, PerformanceOptions)
+        else PerformanceOptions()
+    )
+    visitor = RooflineVisitor(
+        None if unit is None else (unit, context.scope.active_positions(unit)), options
+    )
     visitor.visit(function.body, context)
     total = get_metadata(function, ComputeCostMetadata)
     if total is None:

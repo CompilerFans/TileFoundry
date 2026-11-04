@@ -38,6 +38,7 @@ from tilefoundry.analysis.compute_cost import (
 from tilefoundry.analysis.errors import AnalysisError
 from tilefoundry.analysis.memory import MemoryOptions
 from tilefoundry.analysis.metadata import shifted
+from tilefoundry.analysis.performance import PerformanceOptions
 from tilefoundry.cli.source import load_authored_ir, load_namespace
 from tilefoundry.inspection.analysis_report import render_analysis, render_text
 from tilefoundry.ir.core import (
@@ -476,6 +477,58 @@ def test_local_duration_prices_stated_rates() -> None:
         local_duration_ns(ComputeCostMetadata(), throughput, priced, moved=crossed, level="cta")
         == 8
     )
+
+
+def test_parallel_fill_prices_residency_and_outstanding_accesses() -> None:
+    """Two units per physical unit, and four accesses per thread, are inputs.
+
+    ``_ParallelFill`` runs 264 CTAs on 132 physical units with 64 threads, so
+    one 16-byte access per thread leaves its read latency-bound. Restating the
+    two parallel-fill inputs moves the prediction the way the machine does:
+    two resident CTAs halve the wave count without changing one CTA's read, and
+    four outstanding accesses per thread cut that read.
+    """
+    _ParallelFill = load_authored_ir(f"{ANALYSIS / 'parallel_fill.py'}:_ParallelFill")
+    checked = check_program(_ParallelFill, _ParallelFill.entry_function())
+    predicted = {}
+    for resident, accesses in ((1, 1), (2, 1), (1, 4), (2, 4)):
+        result = analyze(
+            *checked,
+            analysis="performance",
+            options=PerformanceOptions(
+                resident_units_per_physical=resident,
+                accesses_in_flight_per_thread=accesses,
+            ),
+        )
+        predicted[(resident, accesses)] = get_metadata(
+            result.function, PerformanceSummaryMetadata
+        ).timeline.end_ns
+    assert predicted == {(1, 1): 192, (2, 1): 99, (1, 4): 58, (2, 4): 32}
+
+
+def test_prediction_repeats_the_local_timeline_once_per_wave() -> None:
+    """A whole-grid roofline is not a per-wave floor.
+
+    ``_TwoWaves`` runs 264 CTAs on 132 physical units. The local makespan is one
+    CTA's row and the prediction is that makespan times two; the Function
+    roofline covers both waves' bytes and lies below that prediction, so it
+    does not bind. Reading it as a per-wave floor and multiplying it by the
+    wave count again would charge the whole grid once per wave.
+    """
+    _TwoWaves = load_authored_ir(f"{ANALYSIS / 'two_waves.py'}:_TwoWaves")
+    result = analyze(
+        *check_program(_TwoWaves, _TwoWaves.entry_function()), analysis="performance"
+    )
+    summary = get_metadata(result.function, PerformanceSummaryMetadata)
+    bound = get_metadata(result.function, RooflineMetadata)
+    makespan = max(
+        get_metadata(expr, PerformanceMetadata).timeline.end_ns
+        for expr in collect_exprs(result.function.body)
+        if isinstance(expr, Call) and get_metadata(expr, PerformanceMetadata) is not None
+    )
+    assert summary.wave == (264, 132)
+    assert bound.ideal_ns < makespan * 2
+    assert summary.timeline.end_ns == makespan * 2
 
 
 CASES = special(FamilyCase)
