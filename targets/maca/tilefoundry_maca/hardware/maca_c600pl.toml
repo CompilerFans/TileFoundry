@@ -21,11 +21,11 @@ source = "MetaX product table (2026-11-04): C600-PL row"
 conditions = "32 APs"
 
 [facts.compute.sm_clock_hz]
-value = 1600000000
+value = 1575000000
 unit = "Hz"
 origin = "derived"
-source = "BF16 peak ratio to C600 (206.45/193.35) applied to the C600 1.5 GHz estimate"
-conditions = "the product table publishes no clock; 1.6 GHz is used only to derive shared-memory and scalar-service rates"
+source = "BF16 peak ratio to C600-A (206.45/193.35) applied to the measured 1.475 GHz clock"
+conditions = "the product table publishes no clock; 1.575 GHz is used only to derive shared-memory and scalar-service rates"
 
 [facts.memory.hbm.capacity]
 value = 77191970816
@@ -49,11 +49,11 @@ source = "MetaX product table (2026-11-04): C600-PL 1.6 TB/s; 16ch x 256b x 3.2 
 conditions = "Design peak (vendor nominal). No C600-PL measurement is recorded; the C600-A measured envelope (read-only 979.9, torch-add 1000.6 GB/s) is the same HBM class and the closest cross-check. The roofline denominator is the design peak."
 
 [facts.memory.gmem.latency]
-value = 600
+value = 400
 unit = "ns"
 origin = "estimated"
-source = "C600 estimate (same xcore1500 family)"
-conditions = "not measured; replace with a pointer-chase on this SKU when available"
+source = "C600-A measured 400 ns pointer-chase (same xcore1500 family)"
+conditions = "estimated from the C600-A measurement (336-394 ns at 1-4 chains/AP); replace with a pointer-chase on this SKU when available"
 
 [facts.memory.l2.capacity]
 value = 2097152
@@ -67,11 +67,11 @@ status = "unavailable"
 conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
 
 [facts.throughput.f32]
-value = 13107200000000
+value = 12902400000000
 unit = "flop/s"
 origin = "derived"
-source = "32 AP x 128 FP32 lanes/AP x 2 FLOP x 1.6 GHz"
-conditions = "the product table leaves FP32 unstated; the C600 document derives it with the same 128-lane rule at 1.5 GHz"
+source = "32 AP x 128 FP32 lanes/AP x 2 FLOP x 1.575 GHz"
+conditions = "the product table leaves FP32 unstated; the C600 document derives it with the same 128-lane rule at the measured 1.475 GHz"
 
 [facts.throughput.tf32]
 value = 103200000000000
@@ -103,29 +103,29 @@ status = "unavailable"
 conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
 
 [facts.service.integer]
-value = 102400000000
+value = 100800000000
 unit = "op/s"
 origin = "derived"
-source = "64 integer results/clock/AP x 1.6 GHz"
+source = "64 integer results/clock/AP x 1.575 GHz"
 conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
 
 [facts.service.predicate]
-value = 102400000000
+value = 100800000000
 unit = "op/s"
 origin = "derived"
-source = "64 predicate results/clock/AP x 1.6 GHz"
+source = "64 predicate results/clock/AP x 1.575 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.select]
-value = 102400000000
+value = 100800000000
 unit = "op/s"
 origin = "derived"
-source = "64 select results/clock/AP x 1.6 GHz"
+source = "64 select results/clock/AP x 1.575 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.special]
-value = 25600000000
+value = 25200000000
 unit = "op/s"
 origin = "derived"
-source = "16 special results/clock/AP x 1.6 GHz"
+source = "16 special results/clock/AP x 1.575 GHz"
 conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"

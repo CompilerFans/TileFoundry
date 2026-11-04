@@ -84,12 +84,14 @@ Every fact states `origin` (`vendor`, `measured`, `reference`, `derived`,
 HBM latency (pointer-chase: 321-412 ns at 1-4 chains/AP over 64 MiB-1 GiB
 tables) are measured. On `maca.c500` the 1125 MHz DPM ceiling (`clock64()`
 reads 1.1232 GHz) and the 400 ns HBM latency (338-404 ns at 1-4 chains/AP) are
+measured. On `maca.c600` the 1475 MHz DPM ceiling (`clock64()` reads
+1.4729 GHz) and the 400 ns HBM latency (336-394 ns at 1-4 chains/AP) are
 measured. The C550/C588 clocks (1.3125/1.40625 GHz) are derived from the BF16
-ratio to the measured C500 clock, C600-PL's (1.6 GHz) from the BF16 ratio to
-C600, and C600UL's from its BF16 peak against C600U (2.089 GHz; the earlier
-1.9 GHz inheritance contradicted the 275.25 TFLOPS peak). C600, C600-PL and
-C600UL clocks and all latencies except C500/C600U remain estimates, as does
-the 128 B/clock/AP shared-memory rate.
+ratio to the measured C500 clock, C600-PL's (1.575 GHz) from the BF16 ratio to
+C600-A, and C600UL's from its BF16 peak against C600U (2.089 GHz; the earlier
+1.9 GHz inheritance contradicted the 275.25 TFLOPS peak). C600-PL and C600UL
+clocks and the C600-PL/C600UL latencies remain estimates, as does the
+128 B/clock/AP shared-memory rate.
 
 ## 3. What the analysis reads
 
