@@ -104,6 +104,7 @@ tilefoundry spec maca/target     # this page
 In an authored HIR:
 
 ```python
+# example
 from tilefoundry_maca import MacaTarget
 _TARGET = MacaTarget("maca.c600u")
 
@@ -248,3 +249,54 @@ then, use 0.55 ms (design peak), 0.81 ms (measured read+write) or 1.02 ms
 (copy probe) as the memory floor depending on the caliber, 2.11 ms as the
 calibrated cta-level reachable floor, and the measured 3.6 ms as the current
 instruction-bound reference.
+
+## 8. Memory transactions are not modelled
+
+Every analysis family prices movement as bytes at one bandwidth. The HIR keeps
+the address map — `Layout(shape, strides)` on each value and `ShardLayout` for
+which mesh position owns which coordinates — but no family converts it into
+transactions, and no MACA document states a line or segment size. Two programs
+that move the same bytes through different lane-to-address mappings are
+therefore indistinguishable, because total bytes is the only memory quantity a
+duration divides.
+
+Measured on one C600U (same session, same 268 MB, a store probe over the same
+row layout):
+
+| form per store instruction | bandwidth |
+|---|---:|
+| 4 KiB contiguous | 1.44 TB/s |
+| 4 rows × 64 B each | 0.15 TB/s |
+| 4 rows × 128 B each | 1.10 TB/s |
+| 1 KiB contiguous per row at 32 KiB row pitch | 1.39 TB/s |
+
+The row pitch is not the cost: 1 KiB per row at 32 KiB pitch is within 4% of
+pure contiguous. What costs is that one instruction covers 64 B of a 128 B
+line, so two instructions write one line. The spread on the same byte count is
+9.6×.
+
+The blindness is reproducible in authored HIR. Two programs read the same 256 B
+of the same `(4, 32)` `f32` buffer: one as two whole 128 B lines
+(`slice (0,0) (2,32)`, rows 0-1), one as four 64 B halves (`slice (0,0) (4,16)`,
+layout `(4,16):(32,1)` over rows 0-3). `analyze` reports `gmem read = 256 B` and
+`predicted-ns = 91` for both.
+
+A minimal representation would add two statements:
+
+1. a target fact for transaction granularity, e.g.
+   `memory.gmem.transaction_bytes = 128`; the Apple target already records
+   `memory.cache_line`, but no CUDA/MACA document states it and no family
+   reads it; and
+2. the width of one access per issuing lane. The address map is already
+   stated, so the missing piece is the segment width, which is a lowering
+   choice rather than an authored one. The TIR layer already derives the
+   widths a layout admits for copy legality (`WholeVectors` /
+   `_vector_widths`, 4/8/16 B); pricing that width instead of only using it to
+   admit a copy would let the memory family count `ceil(segment/line)` lines
+   per lane and price `line` bytes each.
+
+Line padding explains about 2× (four half-lines against two lines) of the
+measured 9.6× spread, so a calibrated model would also need a transaction-rate
+term or a measured bandwidth-versus-segments curve. Neither exists in the fact
+vocabulary: the numbers above are recorded evidence, not something the current
+analysis states.
