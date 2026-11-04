@@ -19,6 +19,21 @@ tilefoundry target list                  # MacaTarget("maca.c500|c550|c588|c600|
 tilefoundry target show maca.c600u       # every fact and its evidence
 ```
 
+## Hardware calibration
+
+`targets/maca/scripts/calibrate.py` measures the device it runs on and
+compares the numbers with a target: DPM/`clock64()` clock, BF16/TF32/INT8
+GEMM ceilings, HBM copy/read, and a pointer-chase latency.
+
+```sh
+python targets/maca/scripts/calibrate.py --target maca.c600u
+python targets/maca/scripts/calibrate.py --quick --json /tmp/c600a.json
+```
+
+Run it on the MACA host inside the MACA torch environment. `--no-probes` skips
+the compiled clock/FFMA/latency extension, and the GEMM readings are
+tool-achieved rather than bare-MMA ceilings.
+
 ## Products
 
 | id | arch | APs | L2 | HBM design | HBM measured (rw / read) | BF16/FP16 design | TF32 design (derived) | FP8 design | INT8 (doc; = FP8 rate) |
