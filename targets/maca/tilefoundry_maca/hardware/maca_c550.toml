@@ -21,11 +21,11 @@ source = "MetaX product table (2026-11-04): C550 row"
 conditions = "104 APs"
 
 [facts.compute.sm_clock_hz]
-value = 1750000000
+value = 1312500000
 unit = "Hz"
 origin = "derived"
-source = "BF16 peak ratio to C500 (280/240) applied to the C500 1.5 GHz estimate"
-conditions = "the product table publishes no clock; 1.75 GHz is used only to derive shared-memory and scalar-service rates. The table's FP32 row (36 against C500's 30 TFLOPS) would imply 1.8 GHz instead"
+source = "BF16 peak ratio to the measured C500 clock: (280/240) x 1.125 GHz"
+conditions = "the product table publishes no clock; 1.3125 GHz is the tensor-ratio value. FP32 35 TFLOPS agrees within 0.16% under the vendor caliber C500 uses (104 AP x 128 FP32 lanes/AP x 2 FLOP x 1.3125 GHz = 34.94). Used only for shared-memory and scalar-service rates"
 
 [facts.memory.hbm.capacity]
 value = 68719476736
@@ -49,11 +49,11 @@ source = "MetaX product table (2026-11-04): C550 1.8 TB/s; 16ch x 256b x 3.6 Gbp
 conditions = "Design peak (vendor nominal). No C550 measurement is recorded; the C500 measured envelope (read-only 1624, torch-add 1490.5 GB/s) is the same HBM class and the closest cross-check. The roofline denominator is the design peak."
 
 [facts.memory.gmem.latency]
-value = 600
+value = 400
 unit = "ns"
 origin = "estimated"
-source = "C500 estimate (same xcore1000 family)"
-conditions = "not measured; replace with a pointer-chase on this SKU when available"
+source = "C500 measured 400 ns pointer-chase (same xcore1000 family)"
+conditions = "estimated from the C500 measurement (321-412 ns at 1-4 chains/AP); replace with a pointer-chase on this SKU when available"
 
 [facts.memory.l2.capacity]
 value = 8388608
@@ -67,11 +67,11 @@ status = "unavailable"
 conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
 
 [facts.throughput.f32]
-value = 36000000000000
+value = 35000000000000
 unit = "flop/s"
 origin = "reference"
-source = "MetaX product table (2026-11-04): C550 FP32 36 TFLOPS"
-conditions = "Nominal FP32 (FFMA) peak; the roofline prices f32 multiplies at this rate."
+source = "MetaX product table (2026-11-04): C550 FP32 35 TFLOPS"
+conditions = "Nominal FP32 at the vendor caliber C500 uses (128 FP32 lanes/AP x 2 FLOP x 1.3125 GHz = 34.94 TFLOPS). A pure scalar FFMA loop reaches half this rate, as measured on C500."
 
 [facts.throughput.tf32]
 value = 140000000000000
@@ -103,29 +103,29 @@ status = "unavailable"
 conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
 
 [facts.service.integer]
-value = 112000000000
+value = 84000000000
 unit = "op/s"
 origin = "derived"
-source = "64 integer results/clock/AP x 1.75 GHz"
+source = "64 integer results/clock/AP x 1.3125 GHz"
 conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
 
 [facts.service.predicate]
-value = 112000000000
+value = 84000000000
 unit = "op/s"
 origin = "derived"
-source = "64 predicate results/clock/AP x 1.75 GHz"
+source = "64 predicate results/clock/AP x 1.3125 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.select]
-value = 112000000000
+value = 84000000000
 unit = "op/s"
 origin = "derived"
-source = "64 select results/clock/AP x 1.75 GHz"
+source = "64 select results/clock/AP x 1.3125 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.special]
-value = 28000000000
+value = 21000000000
 unit = "op/s"
 origin = "derived"
-source = "16 special results/clock/AP x 1.75 GHz"
+source = "16 special results/clock/AP x 1.3125 GHz"
 conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"

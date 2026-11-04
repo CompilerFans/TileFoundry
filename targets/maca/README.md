@@ -60,12 +60,15 @@ the measured column above), never substituted into a design fact:
   that multiplies in TF32 must say so (`DType.tf32`, `tf.cast` to `"tf32"`);
   an f32 multiply is still priced at the FFMA `throughput.f32`, which is what
   that instruction actually issues.
-- Machine state: C600U 1900 MHz (`mx-smi --show-clock`) and 800 ns HBM latency
-  (pointer chase) are measured; C600UL inherits them as estimates; C600 reads
-  504 MHz idle / 1475 MHz under load (`mx-smi --show-clock`, 2026-10-27) with
-  its HBM latency still an estimate; C500/C550/C588/C600-PL clocks and
-  latencies remain estimates, the new SKUs' clocks derived from their peak
-  ratios to C500/C600.
+- Machine state: C600U 1900 MHz (`mx-smi --show-clock`; in-kernel `clock64()`
+  reads 1.857 GHz) and 400 ns HBM latency (pointer chase, 321-412 ns) are measured;
+  C600UL's clock is derived from its BF16 peak (2.089 GHz) and its latency
+  inherits the C600U estimate; C600 reads 504 MHz idle / 1475 MHz under load
+  (`mx-smi --show-clock`, 2026-10-27) with its HBM latency still an estimate;
+  C500's 1.125 GHz is measured (DPM level 9; `clock64()` 1.1232 GHz) with a
+  400 ns pointer-chase latency; C550/C588 clocks (1.3125/1.40625 GHz) follow
+  the BF16 ratio to C500 and C600-PL's (1.6 GHz) the BF16 ratio to C600, all
+  estimates.
 
 INT8 peaks are documented for reference only: the CUDA fact schema has no
 `int8` throughput key and the IR has no `i8` dtype, so the analysis prices

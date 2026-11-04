@@ -67,11 +67,11 @@ status = "unavailable"
 conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
 
 [facts.throughput.f32]
-value = 12300000000000
+value = 12288000000000
 unit = "flop/s"
 origin = "derived"
-source = "derived from AP count and an estimated 1.5 GHz clock"
-conditions = "FFMA estimate at the estimated 1.5 GHz clock; the mega_mhc S1 is memory-bound so this peak is not binding"
+source = "32 AP x 128 FP32 lanes/AP x 2 FLOP x 1.5 GHz"
+conditions = "FFMA at the estimated 1.5 GHz clock; the mega_mhc S1 is memory-bound so this peak is not binding"
 
 [facts.throughput.tf32]
 value = 96675000000000

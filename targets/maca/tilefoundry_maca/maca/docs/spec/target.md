@@ -80,11 +80,16 @@ wave, occupancy), and `torch.cuda.get_device_properties(0)` on an MXC600-U
 
 Every fact states `origin` (`vendor`, `measured`, `reference`, `derived`,
 `estimated`) and `conditions`. On `maca.c600u` the 1900 MHz XCORE clock
-(`mx-smi --show-clock`) and the 800 ns HBM latency (pointer-chase: 769-822 ns at
-1-4 chains/AP, L2-resident 308-323 ns) are measured. The C500/C550/C588/
-C600/C600-PL/C600UL clocks and latencies, and the 128 B/clock/AP shared-memory
-rate, remain estimates; the C550/C588/C600-PL clocks are derived from their
-peak ratios to C500/C600.
+(`mx-smi --show-clock`; in-kernel `clock64()` reads 1.857 GHz) and the 400 ns
+HBM latency (pointer-chase: 321-412 ns at 1-4 chains/AP over 64 MiB-1 GiB
+tables) are measured. On `maca.c500` the 1125 MHz DPM ceiling (`clock64()`
+reads 1.1232 GHz) and the 400 ns HBM latency (338-404 ns at 1-4 chains/AP) are
+measured. The C550/C588 clocks (1.3125/1.40625 GHz) are derived from the BF16
+ratio to the measured C500 clock, C600-PL's (1.6 GHz) from the BF16 ratio to
+C600, and C600UL's from its BF16 peak against C600U (2.089 GHz; the earlier
+1.9 GHz inheritance contradicted the 275.25 TFLOPS peak). C600, C600-PL and
+C600UL clocks and all latencies except C500/C600U remain estimates, as does
+the 128 B/clock/AP shared-memory rate.
 
 ## 3. What the analysis reads
 
@@ -234,20 +239,24 @@ The fix is in `src/tilefoundry/analysis/footprint.py`: when the wave
 restriction cannot be applied, `reached_by` returns `None` and
 `moving_boundaries` marks `wave_stated = False`. The roofline then falls back to
 the call's traffic record. With the original 600 ns estimate `maca.c600u`
-reported `ideal-ns=1579201` (1.58 ms = 1.12 GiB / 764.6 GB/s). After the
+reported `ideal-ns=1579201` (1.58 ms = 1.12 GiB / 764.6 GB/s). The first
 pointer-chase (`probe_latency.py`: 800 ns) and clock (`mx-smi`: 1900 MHz)
-calibration it reports `ideal-ns=2105600` (**2.11 ms** = 1.12 GiB / 573.4
-GB/s). The H200 tutorial's one-wave cases are unchanged (4952 / 8697 ns).
+calibration raised that to `ideal-ns=2105600` (**2.11 ms** = 1.12 GiB / 573.4
+GB/s). A later pointer-chase on MXC600-U (2026-11-04) measured 321-412 ns (the
+800 ns session was not reproduced); the target now records 400 ns, so the same
+footprint's cta-level floor is about 1.05 ms. The H200 tutorial's one-wave
+cases are unchanged (4952 / 8697 ns).
 
-The cta-level rate is 573.4 GB/s because the target's Little's-law cap uses
-`inflight = 16 KiB/CTA`, `active = min(256, 28) = 28` and the measured 800 ns
-latency: `16384 × 28 / 800 ns = 573.4 GB/s`. The pure HBM floor depends on the caliber:
+The cta-level rate with the current 400 ns fact is 1146.9 GB/s: the target's
+Little's-law cap uses `inflight = 16 KiB/CTA`, `active = min(256, 28) = 28` and
+`16384 × 28 / 400 ns = 1146.9 GB/s`. The earlier 800 ns calibration gave
+573.4 GB/s. The pure HBM floor depends on the caliber:
 1.12 GiB / 2048 GB/s = **0.55 ms** at the design peak; 1.12 / 1482 = **0.81 ms**
 at the measured read+write envelope; 1.12 / 1183 = **1.02 ms** at the mega_mhc
 copy probe. The measured MACA-C S3 is 3.6 ms, above all three, so that stage
 is instruction-bound. Use the design-peak floor for roofline denominators, the
-measured envelope for attained-rate statements, and 2.11 ms as the calibrated
-cta-level reachable floor.
+measured envelope for attained-rate statements, and about 1.05 ms as the
+calibrated cta-level reachable floor.
 
 Two placement advisories remain and are still meaningful:
 

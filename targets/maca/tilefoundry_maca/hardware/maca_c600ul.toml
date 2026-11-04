@@ -21,11 +21,11 @@ source = "maca-perf-model skill"
 conditions = "32 APs"
 
 [facts.compute.sm_clock_hz]
-value = 1900000000
+value = 2089000000
 unit = "Hz"
-origin = "estimated"
-source = "C600U measured 1900 MHz (same xcore1600 family)"
-conditions = "estimated from the C600U measurement; the 32-AP SKU is not on hand"
+origin = "derived"
+source = "C600U per-AP BF16 rate at its measured 1900 MHz (219.05/28) applied to the C600UL peak (275.25/32)"
+conditions = "the product table states the peak but no clock; 2.089 GHz reproduces it with the C600U per-AP MMA rate. Inheriting C600U's 1900 MHz would put the 32-AP peak at 250.34 TFLOPS, which the table contradicts"
 
 [facts.memory.hbm.capacity]
 value = 77191970816
@@ -49,10 +49,10 @@ source = "maca-perf-model skill: C600UL nominal HBM (2.048 TB/s)"
 conditions = "Design peak (vendor nominal) for the 32-AP SKU. The C600U measured read+write envelope (1482.0 GB/s, same xcore1600 HBM) is the closest measured cross-check; C600UL itself was not measured."
 
 [facts.memory.gmem.latency]
-value = 800
+value = 400
 unit = "ns"
 origin = "estimated"
-source = "C600U measured 800 ns pointer-chase (same xcore1600 family)"
+source = "C600U measured 400 ns pointer-chase (same xcore1600 family)"
 conditions = "estimated from the C600U measurement; replace with a pointer-chase on this SKU when available"
 
 [facts.memory.l2.capacity]
@@ -67,11 +67,11 @@ status = "unavailable"
 conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
 
 [facts.throughput.f32]
-value = 24600000000000
+value = 17113088000000
 unit = "flop/s"
 origin = "derived"
-source = "derived from AP count and an estimated 1.5 GHz clock"
-conditions = "FFMA estimate at the estimated 1.5 GHz clock; the mega_mhc S1 is memory-bound so this peak is not binding"
+source = "32 AP x 128 FP32 lanes/AP x 2 FLOP x 2.089 GHz (vendor FP32 caliber, 2x the scalar FFMA rate)"
+conditions = "the C600U scalar FFMA probe reaches 64 FMA/clock/AP; the same caliber at 32 AP and the peak-derived 2.089 GHz gives this figure. The earlier 256-lane estimate was 4x; the mega_mhc S1 is memory-bound so this peak is not binding"
 
 [facts.throughput.tf32]
 value = 137625000000000
@@ -106,29 +106,29 @@ status = "unavailable"
 conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
 
 [facts.service.integer]
-value = 96000000000
+value = 133696000000
 unit = "op/s"
 origin = "derived"
-source = "64 integer results/clock/AP x 1.5 GHz"
+source = "64 integer results/clock/AP x 2.089 GHz"
 conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
 
 [facts.service.predicate]
-value = 96000000000
+value = 133696000000
 unit = "op/s"
 origin = "derived"
-source = "64 predicate results/clock/AP x 1.5 GHz"
+source = "64 predicate results/clock/AP x 2.089 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.select]
-value = 96000000000
+value = 133696000000
 unit = "op/s"
 origin = "derived"
-source = "64 select results/clock/AP x 1.5 GHz"
+source = "64 select results/clock/AP x 2.089 GHz"
 conditions = "same scalar envelope as integer"
 
 [facts.service.special]
-value = 24000000000
+value = 33424000000
 unit = "op/s"
 origin = "derived"
-source = "16 special results/clock/AP x 1.5 GHz"
+source = "16 special results/clock/AP x 2.089 GHz"
 conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"
