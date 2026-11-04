@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from enum import Enum, auto
+from typing import TypeAlias
 
 from tilefoundry.ir.core import Call, Op, SSAValue
 from tilefoundry.ir.core.param_def import MemoryEffect, ParamDef
@@ -26,7 +27,7 @@ from tilefoundry.visitor_registry.candidates import candidate_operands, sole_can
 
 from .access import AliasKind, BufferAlias
 
-type AliasesOf = Callable[[SSAValue], Sequence[BufferAlias]]
+AliasesOf: TypeAlias = Callable[[SSAValue], Sequence[BufferAlias]]
 
 _VIEWS = ("TupleGetItem", "Slice", "Reshape", "Bitcast")
 

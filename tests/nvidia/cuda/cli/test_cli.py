@@ -4,7 +4,6 @@ import json
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ import tilefoundry.cli.analyze as analyze_cli
 import tilefoundry.cli.target as target_cli
 from tests.core.cli._targets import listed_identities
 from tilefoundry import cli
+from tilefoundry._compat import tomllib
 from tilefoundry.utils.units import format_bytes
 
 _SMOKE_TARGET = Path(__file__).parents[1] / "installed" / "smoke_target"

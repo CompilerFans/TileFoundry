@@ -290,10 +290,11 @@ def test_decode_step_memory_bound(tf, shipped_source) -> None:
     data = _reported(tf, shipped_source(MODEL), "decoder_layer", {"ctx_len": CTX})
 
     bound = data["functions"][0]['function_records']["roofline"]
+    moved = data["functions"][0]['totals']['traffic']['gmem']['read']
+    flops = data["functions"][0]['totals']['flops']['f32']
     assert bound["bound_by"] == "memory", (
         f"a one-token decode step is reported as {bound['bound_by']}-bound; it "
-        f"moves {data["functions"][0]['totals']['traffic']['gmem']['read']} B to do "
-        f"{data["functions"][0]['totals']['flops']['f32']} flops"
+        f"moves {moved} B to do {flops} flops"
     )
     assert bound["ideal_ns"] > 0
 
