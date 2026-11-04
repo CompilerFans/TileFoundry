@@ -18,6 +18,10 @@ from an SM. Pricing a MACA program with the H200 target gives the right
 installs MACA hardware documents. The topology vocabulary is therefore
 `gpu` / `cta` / `thread`, with `cta` = AP (`28` or `32` instances) and
 `thread` = one 64-lane wave; the documents state `max_threads_per_warp = 64`.
+The provider registers only `MacaTarget`: `CudaTarget` is imported as its
+implementation base but is not offered, so `tilefoundry target list` states
+MACA targets (plus the core CPU target) and a CUDA hardware document has one
+owner.
 
 No codegen is claimed: `MacaTarget` inherits only the analysis surface. Do not
 pass it to `compile`/`scaffold` expecting CUDA or MACA C output.

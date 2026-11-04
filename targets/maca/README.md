@@ -6,6 +6,8 @@ memory hierarchy, compute/service rates) and install MACA hardware documents,
 so `tilefoundry analyze` can price a MACA-C or mcTileLang kernel against MACA
 numbers. **There is no CUDA code generation and no MACA C code generation in
 this package**; kernels are implemented with mcTileLang or hand-written MACA C.
+The provider registers only `MacaTarget`: `CudaTarget` is imported as its
+implementation base but is not offered by `tilefoundry target list`.
 
 The agent-facing page is a spec, not a wiki:
 

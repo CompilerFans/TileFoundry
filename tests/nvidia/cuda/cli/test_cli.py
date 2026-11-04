@@ -19,6 +19,20 @@ _SMOKE_TARGET = Path(__file__).parents[1] / "installed" / "smoke_target"
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 
+def _cuda_provider_enabled() -> bool:
+    """Whether the installed providers expose the CUDA target."""
+    program = "from tilefoundry.target import load_targets; print('cuda' in load_targets())"
+    result = subprocess.run(
+        [sys.executable, "-c", program], capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() == "True"
+
+
+CUDA_PROVIDER = pytest.mark.skipif(
+    not _cuda_provider_enabled(), reason="the CUDA target provider is disabled"
+)
+
+
 def _run_cli(registry: Path, cwd: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
@@ -93,6 +107,7 @@ def test_root_selector_ignores_sibling_roots(tmp_path, capsys) -> None:
     assert "nope" in capsys.readouterr().err
 
 
+@CUDA_PROVIDER
 def test_models_source_names_checkout_directory(capsys) -> None:
     assert cli.main(["models", "qwen3_1_7b", "--source"]) == 0
     source = capsys.readouterr()
@@ -101,6 +116,7 @@ def test_models_source_names_checkout_directory(capsys) -> None:
     assert "manifest" not in source.out
 
 
+@CUDA_PROVIDER
 def test_target_list_shows_identities(
     capsys, monkeypatch
 ) -> None:
@@ -139,6 +155,7 @@ def test_analysis_reports_distinguish_cuda_products(tmp_path, capsys) -> None:
     }
 
 
+@CUDA_PROVIDER
 def test_persisted_targets_drive_commands(
     tmp_path,
 ) -> None:
@@ -270,6 +287,7 @@ def test_persisted_targets_drive_commands(
         assert default.read_bytes() == default_before
 
 
+@CUDA_PROVIDER
 def test_registration_isolates_bad_entries(
     tmp_path,
 ) -> None:

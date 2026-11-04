@@ -254,5 +254,9 @@ def test_target_conflict_summaries_stable() -> None:
         assert len(str(error.value)) < 220
 
 
+@pytest.mark.skipif(
+    "maca" in registered_targets(),
+    reason="the MACA provider replaces the CUDA target in this environment",
+)
 def test_cuda_target_registered() -> None:
     assert {"cuda"} <= registered_targets().keys()
