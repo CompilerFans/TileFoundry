@@ -39,7 +39,7 @@ class SequentialCarries(AllocationCase):
     path: Path = Path(__file__).parents[1] / "fixtures/logical/sequential_carries.py"
 
     def guard(self, state, problems):
-        result = analyze(*check_program(state, state.entry_function()), analysis="memory")
+        result = analyze(*check_program(state, state.entry_function()), analysis=("memory", "sync"))
         inserts = [
             value
             for value in collect_exprs(result.function.body)
@@ -60,7 +60,7 @@ class SequentialCarries(AllocationCase):
             assert link.relation.relation.is_identity()
             assert link.target.expr is insert.args[0]
             assert memory.buffer_bytes is None and memory.offsets == ()
-        verify_module(finalize(result, authored=state.entry_function()))
+        verify_module(finalize(result))
 
 
 @dataclass(frozen=True)

@@ -12,26 +12,44 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import product
 from math import prod
+from typing import ClassVar
 
 import isl
 
-from tilefoundry.analysis import AnalysisResult, MemoryMetadata
+from tilefoundry.analysis import MemoryMetadata
 from tilefoundry.analysis.access import AliasKind, buffer_alias, forwarded_leaves
 from tilefoundry.analysis.allocation import AllocationSummaryMetadata
+from tilefoundry.analysis.emission import (
+    Emission,
+    accepted_aliases,
+    copies_carry_backedge,
+    copies_carry_entry,
+    copies_insert_slice_base,
+    copies_insert_slice_update,
+    copy_mesh,
+    emission,
+    issue_mesh,
+    issue_owner,
+    operand_roles,
+    operand_types,
+    required_execution_mesh,
+    selected_op,
+    staged_scalar,
+)
+from tilefoundry.codegen.options import CodegenOptions
 from tilefoundry.ir.core import (
     BindingMetadata,
     Call,
     Constant,
     Expr,
-    SourceSpanMetadata,
     Tuple,
     Var,
     get_metadata,
-    op_identifier,
+    get_registered_name,
 )
 from tilefoundry.ir.core.expr import SSAValue
 from tilefoundry.ir.core.kinds import BinaryKind
-from tilefoundry.ir.core.module import Module
+from tilefoundry.ir.core.module import Module, resolve_symbol
 from tilefoundry.ir.core.param_def import MemoryEffect
 from tilefoundry.ir.hir.function import Function
 from tilefoundry.ir.hir.loop_region import LoopRegion
@@ -39,21 +57,22 @@ from tilefoundry.ir.hir.math.binary import Binary as HirBinary
 from tilefoundry.ir.hir.mesh_region import MeshRegion
 from tilefoundry.ir.hir.schedule import ScheduleOp
 from tilefoundry.ir.hir.sharding.mesh_coord import MeshCoord
-from tilefoundry.ir.hir.specialize import origin_of
 from tilefoundry.ir.hir.tensor.slice import Slice
 from tilefoundry.ir.hir.tensor.tuple_get_item import TupleGetItem
 from tilefoundry.ir.isl_interop import isl_to_dim, layout_to_isl_map
+from tilefoundry.ir.module_utils import list_call_paths
 from tilefoundry.ir.tir.arith import Binary as TirBinary
+from tilefoundry.ir.tir.launch import Launch
 from tilefoundry.ir.tir.memory import AllocTensor, Copy, Fill, PtrOf, TensorView
 from tilefoundry.ir.tir.prim_function import PrimFunction
 from tilefoundry.ir.tir.stmts import Evaluate, For, LetStmt, MeshScope, Sequential
+from tilefoundry.ir.tir.symbol_ref import symbol_ref
 from tilefoundry.ir.types import (
     Broadcast,
     ComposedLayout,
     DType,
     Layout,
     Mesh,
-    Partial,
     PointerType,
     ShardLayout,
     Split,
@@ -85,8 +104,9 @@ from tilefoundry.ir.types.utils import (
     participant_layout,
     static_dim_value,
 )
-from tilefoundry.ir.visitor import collect_exprs, expr_children
+from tilefoundry.ir.visitor import StmtMutator, collect_exprs, expr_children
 from tilefoundry.passes.pass_base import ModulePass
+from tilefoundry.target import CpuTarget
 from tilefoundry.utils.isl_utils import as_multi_aff
 from tilefoundry.visitor_registry.access_relation import (
     AccessRelation,
@@ -96,11 +116,7 @@ from tilefoundry.visitor_registry.access_relation import (
     relations_of,
 )
 from tilefoundry.visitor_registry.buffer_alias import aliased_operand
-from tilefoundry.visitor_registry.candidates import (
-    candidate_operands,
-    candidate_ops,
-    sole_candidate,
-)
+from tilefoundry.visitor_registry.candidates import candidate_ops
 from tilefoundry.visitor_registry.contexts import TypeInferContext, ValuationContext
 from tilefoundry.visitor_registry.instruction import ScheduleRefusal, project
 from tilefoundry.visitor_registry.registries import typeinfer_registry
@@ -136,6 +152,20 @@ class View:
 def _covers(starts, sizes, shape) -> bool:
     """Whether a window at *starts* of *sizes* is the whole operand of *shape*."""
     return tuple(sizes) == tuple(shape) and all(static_dim_value(start) == 0 for start in starts)
+
+
+def _cut(base, starts, sizes, loops=()) -> Call:
+    """*base* windowed at *starts* to *sizes*, with the type Slice infers for it."""
+    keys = Tuple(starts, type=TupleType(tuple(start.type for start in starts)))
+    window = Call(
+        Slice(sizes=tuple(sizes), strides=(1,) * len(sizes)), (base, keys), type=base.type
+    )
+    inferred = typeinfer_registry.lookup(Slice)(
+        window,
+        TypeInferContext(memo={id(arg): (arg, arg.type) for arg in (base, *starts)}, loops=loops),
+    )
+    window.type = getattr(inferred, "type", inferred)
+    return window
 
 
 @dataclass
@@ -232,7 +262,7 @@ class TirBuilder:
             storage_type = replace(type_, layout=layout)
             stem = ctx.names.fresh(
                 expr.name if isinstance(expr, Var) else "value",
-                ctx.authored_values.get(id(expr)),
+                expr,
             )
             if type_.storage is StorageKind.RMEM:
                 storage_type = type_
@@ -274,15 +304,15 @@ class TirBuilder:
                 )
                 view = View(scratch, (i64_const(0),), (elements,), storage_type, stem)
                 return view
-            fields = tuple(ctx.storage.view(offset, None, storage_type) for offset in offsets)
-            if len(fields) == 1:
-                view = View(fields[0].args[0], (), tuple(storage_type.shape), storage_type, stem)
-                return view
-            stages = Var(
-                ctx.names.fresh(f"{stem}_stages"),
-                type=TupleType(tuple(field.type for field in fields)),
+            if len(offsets) == 1:
+                pointer = Constant(offsets[0], type=PointerType(storage_type.dtype, storage_type.storage))
+                return View(pointer, (), tuple(storage_type.shape), storage_type, stem)
+            fields = tuple(
+                self.bind(Var(ctx.names.fresh(stem), type=storage_type), ctx.storage.view(offset, None, storage_type))
+                for offset in offsets
             )
-            ctx.builder.bind(stages, Tuple(fields, type=stages.type))
+            stages = Var(ctx.names.fresh(f"{stem}_stages"), type=TupleType(tuple(field.type for field in fields)))
+            self.bind(stages, Tuple(fields, type=stages.type))
             loops = ctx.storage.placement[id(expr)][1]
             if any(
                 static_dim_value(bound) is None
@@ -304,35 +334,35 @@ class TirBuilder:
                             )
                     self.stage_counters[key] = (counter, one)
                 counter, _one = self.stage_counters[key]
-                index = simplify_dim(DimMod, (counter, len(stages.type.fields)))
-                return Call(TupleGetItem(), (stages, index), type=stages.type.fields[0])
-            index = i64_const(0)
-            for depth, loop in enumerate(loops):
-                induction = values.get(id(loop.induction_var))
-                if not isinstance(induction, Var):
-                    raise LoweringError(f"{_label(expr)} staged selection has no owning induction")
-                start = static_dim_value(loop.start)
-                stop = static_dim_value(loop.extent)
-                step = static_dim_value(loop.step)
-                if step is None:
-                    raise LoweringError(
-                        f"{_label(expr)} staged selection needs a literal step for "
-                        f"{loop.induction_var.name!r}"
+                index = simplify_dim(DimMod, (counter, len(offsets)))
+            else:
+                index = i64_const(0)
+                for depth, loop in enumerate(loops):
+                    induction = values.get(id(loop.induction_var))
+                    if not isinstance(induction, Var):
+                        raise LoweringError(f"{_label(expr)} staged selection has no owning induction")
+                    start = static_dim_value(loop.start)
+                    stop = static_dim_value(loop.extent)
+                    step = static_dim_value(loop.step)
+                    if step is None:
+                        raise LoweringError(
+                            f"{_label(expr)} staged selection needs a literal step for "
+                            f"{loop.induction_var.name!r}"
+                        )
+                    if depth:
+                        trips = max(0, (stop - start + step - 1) // step)
+                        index = simplify_dim(DimMul, (index, trips))
+                    moved = (
+                        induction
+                        if start == 0
+                        else simplify_dim(DimSub, (induction, values[id(loop.start)]))
                     )
-                if depth:
-                    trips = max(0, (stop - start + step - 1) // step)
-                    index = simplify_dim(DimMul, (index, trips))
-                moved = (
-                    induction
-                    if start == 0
-                    else simplify_dim(DimSub, (induction, values[id(loop.start)]))
-                )
-                ordinal = moved if step == 1 else simplify_dim(DimFloorDiv, (moved, step))
-                index = ordinal if depth == 0 else simplify_dim(DimAdd, (index, ordinal))
-            if loops:
-                index = simplify_dim(DimMod, (index, len(stages.type.fields)))
-            field = stages.type.fields[0]
-            return Call(TupleGetItem(), (stages, index), type=field)
+                    ordinal = moved if step == 1 else simplify_dim(DimFloorDiv, (moved, step))
+                    index = ordinal if depth == 0 else simplify_dim(DimAdd, (index, ordinal))
+                if loops:
+                    index = simplify_dim(DimMod, (index, len(offsets)))
+            selected = Call(TupleGetItem(), (stages, index), type=storage_type)
+            return View(selected, (), tuple(storage_type.shape), storage_type, stem)
 
     def value(self, value, *, ctx):
         """Materialize a recipe in its consuming scope without changing it."""
@@ -367,14 +397,7 @@ class TirBuilder:
         source_type = source.type if source_type is None else source_type
         if not isinstance(source_type, TensorType) or not isinstance(target.type, TensorType):
             raise LoweringError("copy lowering requires tensor operands")
-        mesh = next(
-            (
-                participant_layout(type_.layout).mesh
-                for type_ in (source_type, target.type)
-                if isinstance(type_.layout, ShardLayout)
-            ),
-            None,
-        )
+        mesh = copy_mesh((source_type, target.type))
         with self.region(mesh=mesh, binding=Var(ctx.names.fresh("threads"), type=_BINDING)):
             if isinstance(op, Fill):
                 self.add(Evaluate(op, (self.value(target, ctx=ctx), source)))
@@ -403,8 +426,8 @@ class Names:
 
     used: set[str]
 
-    def fresh(self, stem: str, authored=None) -> str:
-        binding = get_metadata(authored, BindingMetadata) if authored is not None else None
+    def fresh(self, stem: str, expr=None) -> str:
+        binding = get_metadata(expr, BindingMetadata) if expr is not None else None
         stem = binding.name if binding is not None else stem
         if stem not in self.used:
             self.used.add(stem)
@@ -415,22 +438,6 @@ class Names:
         result = f"{stem}_{index}"
         self.used.add(result)
         return result
-
-    def pair(self, expr: Expr, ctx) -> None:
-        authored = ctx.authored_values.get(id(expr))
-        if authored is None:
-            return
-        actual_children = expr_children(expr)
-        authored_children = expr_children(authored)
-        if len(actual_children) != len(authored_children):
-            return
-        for actual, source in zip(actual_children, authored_children, strict=True):
-            actual_span = get_metadata(actual, SourceSpanMetadata)
-            source_span = get_metadata(source, SourceSpanMetadata)
-            if type(actual) is type(source) and (
-                actual_span is None or source_span is None or actual_span == source_span
-            ):
-                ctx.authored_values[id(actual)] = source
 
 
 def _label(call: Expr) -> str:
@@ -641,15 +648,10 @@ class StoragePlan:
                     ),
                     parameters,
                 )
-            aliases = tuple(
-                alias
-                for alias in value.aliases
-                if value.lifetime.memory_level != "rmem" or alias.kind is not AliasKind.IN_PLACE
-            )
             answers[leaf] = StorageAnswer(
                 outputs.get(leaf, links.get(leaf)),
                 self.chain(leaf, links),
-                aliases,
+                accepted_aliases(value),
                 getattr(get_metadata(leaf.expr, MemoryMetadata), "offsets", ()),
                 relation,
                 None,
@@ -662,6 +664,9 @@ class StoragePlan:
             )
             for leaf, answer in answers.items()
         }
+
+    def aliases_of(self, leaf):
+        return self.answers[leaf].aliases
 
     def chain(self, leaf, links):
         result = []
@@ -850,6 +855,8 @@ class StoragePlan:
         desired = view.type
         if isinstance(base, Constant) and isinstance(base.type, PointerType):
             return self.view(base.value, None, desired)
+        if isinstance(base, Call) and isinstance(base.target, TupleGetItem):
+            return base
         held = base.type
         if len(view.starts) != len(held.shape):
             raise LoweringError(
@@ -857,22 +864,7 @@ class StoragePlan:
             )
         source = base
         if not view.whole_tensor and not _covers(view.starts, view.sizes, held.shape):
-            keys = Tuple(view.starts, type=TupleType(tuple(start.type for start in view.starts)))
-            source = Call(
-                Slice(sizes=tuple(view.sizes), strides=(1,) * len(view.sizes)),
-                (base, keys),
-                type=TensorType(
-                    tuple(view.sizes), held.dtype, Layout(tuple(view.sizes)), held.storage
-                ),
-            )
-            inferred = typeinfer_registry.lookup(Slice)(
-                source,
-                TypeInferContext(
-                    memo={id(arg): (arg, arg.type) for arg in (base, *view.starts)},
-                    loops=loops,
-                ),
-            )
-            source.type = getattr(inferred, "type", inferred)
+            source = _cut(base, view.starts, view.sizes, loops)
         pointer = Call(PtrOf(), (source,), type=PointerType(held.dtype, held.storage))
         return Call(
             TensorView(layout=desired.layout, shape=tuple(desired.shape)), (pointer,), type=desired
@@ -884,16 +876,7 @@ class StoragePlan:
         The layout offset is relative to the sliced pointer: reduce the
         displacement modulo the swizzle period; the pointer holds its full offset.
         """
-        keys = Tuple(starts, type=TupleType(tuple(value.type for value in starts)))
-        cut = Call(
-            Slice(sizes=tuple(desired.shape), strides=(1,) * len(desired.shape)),
-            (target, keys),
-            type=desired,
-        )
-        inferred = typeinfer_registry.lookup(Slice)(
-            cut, TypeInferContext(memo={id(arg): (arg, arg.type) for arg in (target, *starts)})
-        )
-        type_ = getattr(inferred, "type", inferred)
+        type_ = _cut(target, starts, desired.shape).type
         layout = type_.layout.layout if isinstance(type_.layout, ShardLayout) else type_.layout
         if isinstance(layout, ComposedLayout) and isinstance(layout.inner, Swizzle):
             swizzle = layout.inner
@@ -902,6 +885,24 @@ class StoragePlan:
         if isinstance(type_.layout, ShardLayout):
             layout = replace(type_.layout, layout=layout)
         return starts, replace(desired, layout=layout, storage=target.type.storage)
+
+    def issue_window(self, base, desired, starts, loops):
+        """The operand one issue point takes: *base* cut at *starts*, placed as *desired*."""
+        window = base if _covers(starts, desired.shape, base.type.shape) else _cut(
+            base, starts, desired.shape, loops
+        )
+        if window.type == desired:
+            return window
+        pointer = Call(PtrOf(), (window,), type=PointerType(desired.dtype, desired.storage))
+        address = (
+            window.type.layout.layout
+            if isinstance(window.type.layout, ShardLayout)
+            else window.type.layout
+        )
+        placement = desired.layout
+        layout = replace(placement, layout=address) if isinstance(placement, ShardLayout) else address
+        type_ = replace(window.type, layout=layout)
+        return Call(TensorView(layout=layout, shape=tuple(type_.shape)), (pointer,), type=type_)
 
     def view(self, target, address, desired, *, values=None):
         """Derive an exact physical view; a proved composition carries its origin."""
@@ -1054,49 +1055,30 @@ class StoragePlan:
 class IssuePlan:
     """Instruction selection and one shared geometric projection, without admission."""
 
-    def op(self, call):
-        if isinstance(call.target, ScheduleOp):
-            return call.target.op
-        candidates = candidate_ops(type(call.target))
+    def op(self, call, *, target):
+        op = selected_op(call, target)
+        if op is not None:
+            return op
+        candidates = candidate_ops(type(call.target), target=target)
         if not candidates:
             raise LoweringError(
                 f"{_label(call)} uses unknown HIR call {type(call.target).__name__}"
             )
-        op = sole_candidate(call)
-        if op is None:
-            available = ", ".join(op_identifier(candidate) for candidate in candidates)
-            raise LoweringError(
-                f"{_label(call)} has instruction candidates [{available}] but no automatic "
-                "selection; write tf.schedule to choose the instruction and its attributes"
-            )
-        return op
+        available = ", ".join(get_registered_name(candidate) for candidate in candidates)
+        raise LoweringError(
+            f"{_label(call)} has instruction candidates [{available}] but no automatic "
+            "selection; write tf.schedule to choose the instruction and its attributes"
+        )
 
     def plan(self, call, op, mesh):
+        types = operand_types(call, op)
         if isinstance(call.target, ScheduleOp):
-            types = tuple(arg.type for arg in call.args)
             repeat, order = call.target.repeat, call.target.order
         else:
-            _attributes, types = candidate_operands(call, type(op))
             repeat = order = None
         try:
             projection = project(op, types, mesh, repeat=repeat, order=order)
-            owner = next(
-                (
-                    participant_layout(
-                        replace(
-                            type_.layout,
-                            attrs=tuple(
-                                Broadcast() if isinstance(attr, Partial) else attr
-                                for attr in type_.layout.attrs
-                            ),
-                        )
-                    ).mesh
-                    for type_ in types
-                    if isinstance(type_.layout, ShardLayout)
-                ),
-                None,
-            )
-            return projection, types, owner
+            return projection, types, issue_owner(types)
         except (ScheduleRefusal, ValueError) as error:
             raise LoweringError(str(error)) from error
 
@@ -1137,7 +1119,6 @@ class LoweringContext(TypeInferContext):
     scratch: list[Var] = field(default_factory=list)
     allocations: dict = field(default_factory=dict)
     parameters: dict = field(default_factory=dict)
-    authored_values: dict = field(default_factory=dict)
 
     def value(self, leaf):
         result = self.memo[id(leaf.expr)][1]
@@ -1243,7 +1224,6 @@ class Lowering(ValuationVisitor[Expr | View]):
     """Mechanical lowering of one analyzed HIR function."""
 
     context: TypeInferContext
-    authored: Function
     callees: dict[int, Lowering] = field(default_factory=dict)
 
     def visit(self, expr, ctx=None, *, dimension=False):
@@ -1265,7 +1245,6 @@ class Lowering(ValuationVisitor[Expr | View]):
         known = ctx.memo.get(id(expr))
         if known is not None:
             return known[1]
-        ctx.names.pair(expr, ctx)
         if isinstance(expr, Constant):
             return expr
         if isinstance(expr, Var) and id(expr) not in self._memo:
@@ -1291,18 +1270,25 @@ class Lowering(ValuationVisitor[Expr | View]):
                 self.context.function, self.context, self.context.current_mesh
             ),
             builder=TirBuilder([TirScope(region=self.context.function)]),
-            names=Names({param.name for param in self.authored.params}),
+            names=Names({param.name for param in self.context.function.params}),
             issues=IssuePlan(),
         )
         ctx = self.context
         ctx.memo = self._memo
-        if ctx.function.body is not None and self.authored.body is not None:
-            ctx.authored_values[id(ctx.function.body)] = self.authored.body
         self.locations = self.index_contexts(ctx.function, self.context)
         for param in ctx.function.params:
             physical = Var(param.name, type=param.type, is_const=param.is_const)
             ctx.parameters[id(param)] = physical
             self._memo[id(param)] = (param, physical)
+
+    def before(self, owner: Expr, ctx, tag=None) -> None:
+        """Emit what runs before the statements lowered for *owner*.
+
+        *owner* is a ``Call``, ``MeshRegion`` or ``LoopRegion``; *tag* names a
+        copy lowering adds for it: ``"base"`` or ``"update"`` of an InsertSlice,
+        ``("entry", slot)`` or ``("backedge", slot)`` of a loop. A target that
+        orders shared memory overrides this.
+        """
 
     def run(self) -> PrimFunction:
         ctx = self.context
@@ -1342,6 +1328,7 @@ class Lowering(ValuationVisitor[Expr | View]):
         binding = Var(
             ctx.names.fresh("cta" if region is ctx.function.body else "scope"), type=_BINDING
         )
+        self.before(region, ctx)
         with ctx.builder.region(mesh=mesh, binding=binding, owner=region) as scope:
             result = self.visit(region.body, self.on_region_start(region, ctx))
             scope.result = result
@@ -1352,16 +1339,15 @@ class Lowering(ValuationVisitor[Expr | View]):
         for slot, param in enumerate(loop.params[: len(loop.yield_values)]):
             initial = self.visit(loop.args[slot], ctx=ctx)
             carried = ctx.result(param)
-            if not any(
-                alias.kind is AliasKind.CARRY_INIT and alias.target == SSAValue(loop.args[slot])
-                for alias in ctx.storage.answers[SSAValue(param)].aliases
-            ):
+            if copies_carry_entry(loop, slot, ctx.storage.aliases_of):
+                self.before(loop, ctx, ("entry", slot))
                 ctx.builder.transfer(initial, carried, ctx=ctx, source_type=loop.args[slot].type)
             self._memo[id(param)] = (param, carried)
             carried_values.append(carried)
         init = tuple(carried_values)
         induction = Var(loop.induction_var.name, type=_INDEX)
         self._memo[id(loop.induction_var)] = (loop.induction_var, induction)
+        self.before(loop, ctx)
         with ctx.builder.region(
             loop=(
                 induction,
@@ -1374,13 +1360,11 @@ class Lowering(ValuationVisitor[Expr | View]):
             inner = self.on_region_start(loop, ctx)
             self.visit(loop.body, inner)
             yielded = tuple(self.visit(value, inner) for value in loop.yield_values)
-            for param, source, carried, value in zip(
-                loop.params, loop.yield_values, init, yielded, strict=False
+            for slot, (source, carried, value) in enumerate(
+                zip(loop.yield_values, init, yielded, strict=False)
             ):
-                if not any(
-                    alias.kind is AliasKind.CARRY_YIELD and alias.target == SSAValue(param)
-                    for alias in ctx.storage.answers[SSAValue(source)].aliases
-                ):
+                if copies_carry_backedge(loop, slot, ctx.storage.aliases_of):
+                    self.before(loop, ctx, ("backedge", slot))
                     ctx.builder.transfer(value, carried, ctx=ctx, source_type=source.type)
             for counter, one in (
                 values for key, values in ctx.builder.stage_counters.items() if key[-1] == id(loop)
@@ -1395,11 +1379,8 @@ class Lowering(ValuationVisitor[Expr | View]):
 
     def visit_Call(self, call: Call, ctx) -> Expr:
         target = call.target
-        if (
-            is_dim_op_call(call)
-            or isinstance(target, MeshCoord)
-            or (isinstance(target, HirBinary) and call.type.shape == ())
-        ):
+        kind = emission(call, retained=ctx._callee_context(call) is not None)
+        if kind is Emission.DIMENSION:
             return self.visit(call, ctx=ctx, dimension=True)
         values = {}
         if SSAValue(call) in ctx.storage.answers:
@@ -1410,38 +1391,42 @@ class Lowering(ValuationVisitor[Expr | View]):
                 for value in ctx.storage.runtime_values(call, ctx.memo)
             }
         operands = tuple(self.visit(arg, ctx=ctx) for arg in call.args)
-        if ctx._callee_context(call) is not None:
+        if kind is Emission.CALL:
+            self.before(call, ctx)
             return self._lower_call(call, operands, ctx=ctx)
-        name = type(target).__name__
-        if name == "TupleGetItem":
-            source, index = operands
-            return (
-                source.elements[index.value]
-                if isinstance(source, Tuple) and isinstance(index, Constant)
-                else Call(target, (source, index), type=call.type)
-            )
-        if name in ("Slice", "Reshape", "Bitcast") or (
-            name == "Reshard" and aliased_operand(call) is not None
-        ):
+        if kind is Emission.VIEW:
+            if type(target).__name__ == "TupleGetItem":
+                source, index = operands
+                return (
+                    source.elements[index.value]
+                    if isinstance(source, Tuple) and isinstance(index, Constant)
+                    else Call(target, (source, index), type=call.type)
+                )
             return ctx.storage.hir_view(call, operands, values)
-        if name in ("Empty", "Zeros", "FullLike"):
-            if name == "Empty" and call.type.storage is StorageKind.RMEM and target.buffers != 1:
+        if kind in (Emission.ALLOCATE, Emission.FILL):
+            if (
+                kind is Emission.ALLOCATE
+                and call.type.storage is StorageKind.RMEM
+                and target.buffers != 1
+            ):
                 raise LoweringError(f"{_label(call)} staged buffer has no owning scope")
             result = ctx.result(call)
-            if name != "Empty":
+            if kind is Emission.FILL:
                 scalar = Constant(
                     getattr(target, "value", 0.0), type=TensorType.scalar(call.type.dtype)
                 )
+                self.before(call, ctx)
                 ctx.builder.transfer(scalar, result, op=Fill(), ctx=ctx)
             return result
-        if name == "IndexSelect":
+        if kind is Emission.UNSCHEDULED:
             raise LoweringError(
                 f"{_label(call)} is an unscheduled IndexSelect; write "
                 "tf.schedule((x, tf.empty(...), idx), op=T.copy_async(fill=...))"
             )
-        if name == "InsertSlice":
+        if kind is Emission.INSERT_SLICE:
             return self.visit_InsertSlice(call, operands, ctx)
-        op = ctx.issues.op(call)
+        op = ctx.issues.op(call, target=ctx.target)
+        self.before(call, ctx)
         return getattr(self, f"visit_{type(op).__name__}", self.instruction)(
             call, op, operands, ctx
         )
@@ -1450,9 +1435,8 @@ class Lowering(ValuationVisitor[Expr | View]):
         frame = ctx._callee_context(call)
         lowering = self.callees.get(id(frame.function))
         if lowering is None:
-            lowering = Lowering(
+            lowering = type(self)(
                 TypeInferContext(module=frame.module, function=frame.function, target=frame.target, topologies=frame.topologies, owner=frame.function, current_mesh=ctx.current_mesh),
-                origin_of(frame.function) or frame.function,
                 self.callees,
             )
             lowering.lowered = lowering.run()
@@ -1491,15 +1475,10 @@ class Lowering(ValuationVisitor[Expr | View]):
     def visit_InsertSlice(self, call: Call, operands, ctx) -> Expr:
         target, update = operands[:2]
         result = ctx.result(call)
-        if not any(
-            alias.kind is AliasKind.INSERT_SLICE and alias.target == SSAValue(call.args[0])
-            for alias in ctx.storage.answers[SSAValue(call)].aliases
-        ):
+        if copies_insert_slice_base(call, ctx.storage.aliases_of):
+            self.before(call, ctx, "base")
             ctx.builder.transfer(target, result, ctx=ctx, source_type=call.args[0].type)
-        if any(
-            alias.kind is AliasKind.WINDOW and alias.target == SSAValue(call)
-            for alias in ctx.storage.answers[SSAValue(call.args[1])].aliases
-        ):
+        if not copies_insert_slice_update(call, ctx.storage.aliases_of):
             return result
         starts, desired = ctx.storage.window(
             result,
@@ -1513,6 +1492,7 @@ class Lowering(ValuationVisitor[Expr | View]):
                 )
             ),
         )
+        self.before(call, ctx, "update")
         ctx.builder.transfer(
             update,
             result,
@@ -1528,9 +1508,7 @@ class Lowering(ValuationVisitor[Expr | View]):
         mesh = ctx.enclosing_mesh()
         plan, types, owner = ctx.issues.plan(call, op, mesh)
         params = plan.params
-        reads = tuple(param for param in params if param.effect & MemoryEffect.READ)
-        writes = tuple(param for param in params if param.effect & MemoryEffect.WRITE)
-        produced = tuple(param for param in writes if not param.effect & MemoryEffect.READ)
+        supplied, produced = operand_roles(call, params)
         destination_operand = (
             call.args[params.index(produced[0])]
             if isinstance(call.target, ScheduleOp) and produced
@@ -1539,7 +1517,6 @@ class Lowering(ValuationVisitor[Expr | View]):
 
         written = ctx.result(call) if produced else None
         read_values = {}
-        supplied = params if isinstance(call.target, ScheduleOp) else reads
         for index, (param, operand) in enumerate(zip(supplied, call.args, strict=True)):
             value = written if operand is destination_operand else operands[index]
             if (
@@ -1547,11 +1524,7 @@ class Lowering(ValuationVisitor[Expr | View]):
                 and operand.type != types[params.index(param)]
             ):
                 value = ctx.storage.operand(value, types[params.index(param)], whole_tensor=True)
-            if (
-                isinstance(value.type, TensorType)
-                and value.type.shape == ()
-                and value.type.storage is StorageKind.UMAT
-            ):
+            if staged_scalar(value.type):
                 scalar_type = replace(value.type, storage=StorageKind.RMEM)
                 scalar = Var(ctx.names.fresh("scalar"), type=scalar_type)
                 with ctx.builder.region():
@@ -1578,17 +1551,13 @@ class Lowering(ValuationVisitor[Expr | View]):
             else type_
             for type_ in types
         )
-        declaration = getattr(op, "atom", op)
-        required = (
-            declaration.execution_mesh
-            if isinstance(declaration, type)
-            else getattr(declaration, "required_execution_mesh", None)
-        )
+        required = required_execution_mesh(op)
+        issuers = issue_mesh(op, owner, mesh)
         if required is None:
             if mesh is None:
                 raise LoweringError(f"{_label(call)} instruction issue has no lexical mesh")
             with ctx.builder.region(
-                mesh=owner, binding=Var(ctx.names.fresh("threads"), type=_BINDING)
+                mesh=issuers, binding=Var(ctx.names.fresh("threads"), type=_BINDING)
             ):
                 issued = []
                 for param, (role, value) in zip(params, issued_operands, strict=True):
@@ -1618,12 +1587,11 @@ class Lowering(ValuationVisitor[Expr | View]):
         for region in ctx.builder.blocks[:-1]:
             for key, value in region.views.items():
                 ctx.builder.blocks[-1].views.setdefault(key, value)
-        frame, _dropped = _participant_frame(owner or mesh, required)
         locals_ = []
         unit_coordinates = {}
         for (role, value), type_, rest in zip(issued_operands, types, plan.rests, strict=True):
             base = ctx.builder.value(ctx.storage.operand(value, type_, whole_tensor=True), ctx=ctx)
-            binding_mesh = rest.mesh if isinstance(rest, ShardLayout) else frame
+            binding_mesh = rest.mesh if isinstance(rest, ShardLayout) else issuers
             _frame, dropped = _participant_frame(binding_mesh, required)
             source = shard_layout_of(base.type.layout)
             attrs = (
@@ -1680,7 +1648,7 @@ class Lowering(ValuationVisitor[Expr | View]):
                 )
                 base = Call(TensorView(layout=local, shape=local_shape), (pointer,), type=local_type)
             locals_.append(base)
-        with ctx.builder.region(mesh=frame, binding=Var(ctx.names.fresh("threads"), type=_BINDING)):
+        with ctx.builder.region(mesh=issuers, binding=Var(ctx.names.fresh("threads"), type=_BINDING)):
             locals_ = [
                 ctx.builder.bind(Var(ctx.names.fresh(f"{role}_local"), type=base.type), base)
                 if isinstance(base, Call) and isinstance(base.target, TensorView)
@@ -1692,43 +1660,7 @@ class Lowering(ValuationVisitor[Expr | View]):
                 for (role, _value), base, desired, starts in zip(
                     issued_operands, locals_, plan.tiles, windows, strict=True
                 ):
-                    if _covers(starts, desired.shape, base.type.shape):
-                        window = base
-                    else:
-                        keys = Tuple(starts, type=TupleType(tuple(start.type for start in starts)))
-                        window = Call(
-                            Slice(sizes=tuple(desired.shape), strides=(1,) * len(desired.shape)),
-                            (base, keys),
-                            type=desired,
-                        )
-                        inferred = typeinfer_registry.lookup(Slice)(
-                            window,
-                            TypeInferContext(
-                                memo={id(arg): (arg, arg.type) for arg in (base, *starts)},
-                                loops=ctx.builder.loops,
-                            ),
-                        )
-                        window.type = getattr(inferred, "type", inferred)
-                    item = window
-                    if window.type != desired:
-                        pointer = Call(
-                            PtrOf(), (window,), type=PointerType(desired.dtype, desired.storage)
-                        )
-                        address = (
-                            window.type.layout.layout
-                            if isinstance(window.type.layout, ShardLayout)
-                            else window.type.layout
-                        )
-                        placement = desired.layout
-                        layout = (
-                            replace(placement, layout=address)
-                            if isinstance(placement, ShardLayout)
-                            else address
-                        )
-                        type_ = replace(window.type, layout=layout)
-                        item = Call(
-                            TensorView(layout=layout, shape=tuple(type_.shape)), (pointer,), type=type_
-                        )
+                    item = ctx.storage.issue_window(base, desired, starts, ctx.builder.loops)
                     issued.append(
                         ctx.builder.bind(Var(ctx.names.fresh(f"{role}_view"), type=item.type), item)
                         if isinstance(item, Call)
@@ -1743,32 +1675,98 @@ class Lowering(ValuationVisitor[Expr | View]):
         return written
 
 
+def _relaunch(fn, launches):
+    """Retype host launches and forward the scratch parameters lowering appended."""
+    if not isinstance(fn, PrimFunction):
+        return fn
+    params = list(fn.params)
+    names = Names({param.name for param in params})
+
+    class Relaunch(StmtMutator):
+        def visit_Evaluate(self, stmt):
+            if not isinstance(stmt.callable, Launch):
+                return stmt
+            ref = stmt.args[0]
+            lowering = launches.get(".".join((*ref.nested, ref.name)))
+            if lowering is None:
+                return stmt
+            scratch = tuple(
+                Var(names.fresh(param.name), type=param.type)
+                for param in lowering.context.scratch
+            )
+            inputs = len(lowering.context.function.params)
+            outputs = len(params) - fn.output_count
+            params[outputs:outputs] = scratch
+            return replace(
+                stmt,
+                args=(
+                    symbol_ref(lowering.lowered, ".".join((*ref.nested, ref.name))),
+                    *stmt.args[1:7 + inputs],
+                    *scratch,
+                    *stmt.args[7 + inputs:],
+                ),
+            )
+
+    body = Relaunch().visit(fn.body)
+    return replace(fn, params=tuple(params), body=body) if body is not fn.body else fn
+
+
+def _device_root(module):
+    function = module.entry_function()
+    if isinstance(function, PrimFunction) and isinstance(function.target, CpuTarget):
+        callees = (
+            resolve_symbol(module, stmt.args[0].name, nested=stmt.args[0].nested)
+            for stmt in function.body
+            if isinstance(stmt, Evaluate) and isinstance(stmt.callable, Launch)
+        )
+        roots = tuple(callee for callee in callees if isinstance(callee, Function))
+        if len(roots) != 1:
+            raise LoweringError(
+                f"host {function.name!r} launches {len(roots)} HIR functions; expected exactly one"
+            )
+        return roots[0]
+    return function
+
+
 @dataclass
 class ConvertHIRToTIR(ModulePass):
     """Replace one selected HIR entry with its scheduled TIR function."""
 
-    analyzed: AnalysisResult
-    authored: Function
+    visitor: ClassVar[type[Lowering]] = Lowering
+    options: CodegenOptions = CodegenOptions()
 
     name = "convert-hir-to-tir"
     requires = ()
 
+    @classmethod
+    def create(cls, target, options) -> ConvertHIRToTIR:
+        """Create the configured pass selected by a Target."""
+        return cls(options)
+
     def run(self, module: Module) -> Module:
-        result = self.analyzed
-        if "memory" not in result.executed or module is not result.module:
+        if self.options.emit == "skeleton" or not any(
+            isinstance(frame.function, Function) for frame in list_call_paths(module).values()
+        ):
+            return module
+        function = _device_root(module)
+        if get_metadata(function, AllocationSummaryMetadata) is None:
             raise LoweringError(
                 "finalize needs the result of analyze(..., analysis=('memory',)) on a checked program"
             )
         lowered = {}
-        lowering = Lowering(
+        lowering = self.visitor(
             TypeInferContext(
-                module=result.module, function=result.function, owner=result.function
+                module=module, function=function, owner=function
             ),
-            self.authored,
             lowered,
         )
         lowering.lowered = lowering.run()
-        lowered[id(result.function)] = lowering
+        lowered[id(function)] = lowering
+        launches = {
+            path: lowered[id(frame.function)]
+            for path, frame in list_call_paths(module).items()
+            if id(frame.function) in lowered
+        }
         modules = set()
 
         def lower_module(node):
@@ -1781,9 +1779,10 @@ class ConvertHIRToTIR(ModulePass):
             node.functions = tuple(
                 lowered[id(fn)].lowered if id(fn) in lowered else fn for fn in node.functions
             )
+            node.functions = tuple(_relaunch(fn, launches) for fn in node.functions)
 
-        lower_module(result.module)
-        return result.module
+        lower_module(module)
+        return module
 
 
 __all__ = ["ConvertHIRToTIR", "LoweringError"]
