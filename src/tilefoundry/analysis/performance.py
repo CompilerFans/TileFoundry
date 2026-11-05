@@ -30,6 +30,31 @@ from .visitor import AnalyzeContext
 SELECTOR = "performance"
 
 
+@dataclass(frozen=True)
+class PerformanceOptions:
+    """How one physical unit is filled, and how far one thread's access reaches.
+
+    The model assumes one unit of the selected level per physical unit and
+    one synchronous access in flight per thread; a compiled shape that
+    differs states ``resident`` (units one physical unit holds at once) and
+    ``accesses`` (synchronous accesses one thread keeps outstanding) here.
+    Neither changes a position's work, only how many run together and how
+    many bytes stay in flight. ``resident`` is the achieved residency, not
+    a structural ceiling: threads bound it, resources can lower it.
+    """
+
+    resident_units_per_physical: int = 1
+    accesses_in_flight_per_thread: int = 1
+
+    def __post_init__(self) -> None:
+        for name in ("resident_units_per_physical", "accesses_in_flight_per_thread"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(
+                    f"performance: {name} must be a positive integer, got {value!r}"
+                )
+
+
 @dataclass
 class PerformanceContext(AnalyzeContext):
     """State carried through the performance-family expression walk."""
@@ -37,6 +62,8 @@ class PerformanceContext(AnalyzeContext):
     facts: ThroughputFacts | None = None
     active: int = 1
     parallel: TopologyLevelFacts | None = None
+    resident: int = 1
+    accesses: int = 1
     occurrences: list[tuple[IterationScope, Call, int]] = field(default_factory=list)
     unpriced: set[str] = field(default_factory=set)
 
@@ -52,7 +79,7 @@ class PerformanceVisitor(ValuationVisitor[None]):
         summary = get_metadata(callee, PerformanceSummaryMetadata, ctx=ctx)
         if summary is None:
             raise AnalysisError(f"performance: missing summary for {callee.name!r}")
-        waves = _waves(ctx.definitions[id(callee)], ctx.parallel)
+        waves = _waves(ctx.definitions[id(callee)], ctx.parallel, ctx.resident)
         duration = (summary.timeline.end_ns - summary.timeline.start_ns) // waves
         ctx.unpriced.update(summary.unpriced_services)
         ctx.occurrences.append((ctx.scope, call, duration))
@@ -69,9 +96,15 @@ class PerformanceVisitor(ValuationVisitor[None]):
             raise AnalysisError(f"performance: missing compute/memory record for {expr!r}")
         if ctx.facts is None:
             raise AnalysisError("performance: visitor context is missing target facts")
-        inflight = inflight_bytes(expr, scope, ctx.target, ctx.facts.bandwidth_level)
+        inflight = inflight_bytes(
+            expr,
+            scope,
+            ctx.target,
+            ctx.facts.bandwidth_level,
+            accesses_per_thread=ctx.accesses,
+        )
         services = ctx.target.get_facts(
-            PerformanceServiceFacts, (ctx.topology_level, ctx.active, inflight)
+            PerformanceServiceFacts, (ctx.topology_level, ctx.active, inflight, ctx.resident)
         )
         duration = local_duration_ns(
             cost,
@@ -86,9 +119,13 @@ class PerformanceVisitor(ValuationVisitor[None]):
         ctx.occurrences.append((scope, expr, duration))
 
 
-def _waves(scope, level) -> int:
-    """Whole waves of *level*'s physical units the positions *scope* runs need."""
-    return -(-scope.active_positions(level.name) // level.max_physical_units)
+def _waves(scope, level, resident: int = 1) -> int:
+    """Whole waves of *level*'s physical units the positions *scope* runs need.
+
+    *resident* is how many units of the level one physical unit holds at once,
+    so a level that runs two units per position needs half the waves.
+    """
+    return -(-scope.active_positions(level.name) // (level.max_physical_units * resident))
 
 
 def schedule(occurrences, context, *, origin):
@@ -153,10 +190,17 @@ def analyze_performance(function: Function, context: AnalyzeContext) -> None:
     """Attach flat occurrence intervals and one function envelope.
 
     Rates are those of the units the function's meshes run, and the envelope
-    repeats once per wave of those positions.
+    repeats once per wave of those positions. Both sides are whole-grid times:
+    the local timeline is per wave, and the roofline is taken over the whole
+    program's traffic.
     """
     if context.topology_level is None:
         raise AnalysisError("performance requires a resolved topology level")
+    options = (
+        context.options
+        if isinstance(context.options, PerformanceOptions)
+        else PerformanceOptions()
+    )
     topologies = context.target.get_facts(TopologyFacts)
     level = topologies.parallel()
     if level is None or level.max_physical_units is None:
@@ -165,29 +209,31 @@ def analyze_performance(function: Function, context: AnalyzeContext) -> None:
         )
     positions = context.scope.active_positions(context.topology_level)
     physical = topologies.level(context.topology_level).max_physical_units
-    active = min(positions, physical)
+    capacity = physical * options.resident_units_per_physical
+    active = min(positions, capacity)
     performance_context = PerformanceContext(
         **vars(context),
         facts=context.target.get_facts(ThroughputFacts),
         active=active,
         parallel=level,
+        resident=options.resident_units_per_physical,
+        accesses=options.accesses_in_flight_per_thread,
     )
     PerformanceVisitor().visit(function.body, performance_context)
     total_cursor = schedule(performance_context.occurrences, context, origin=context.scope.root)
-    summary_end = total_cursor
+    waves = _waves(context.scope, level, options.resident_units_per_physical)
+    summary_end = total_cursor * waves
     roofline = get_metadata(function, RooflineMetadata)
     if function is context.entry and roofline is not None:
         summary_end = max(summary_end, roofline.ideal_ns)
     attach(
         function,
         PerformanceSummaryMetadata(
-            timeline=TimelineMetadata(
-                start_ns=0, end_ns=summary_end * _waves(context.scope, level)
-            ),
+            timeline=TimelineMetadata(start_ns=0, end_ns=summary_end),
             wave=(positions, physical),
             unpriced_services=tuple(sorted(performance_context.unpriced)),
         ),
     )
 
 
-__all__ = ["SELECTOR", "analyze_performance"]
+__all__ = ["PerformanceOptions", "SELECTOR", "analyze_performance"]

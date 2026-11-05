@@ -1,1 +1,0 @@
-"""MetaX target tests."""

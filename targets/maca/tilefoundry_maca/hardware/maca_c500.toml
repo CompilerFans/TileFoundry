@@ -1,0 +1,131 @@
+[spec]
+schema = "tilefoundry.cuda.device/v3"
+kind = "device"
+id = "maca.c500"
+
+[compatibility]
+architectures = ["maca.xcore1000"]
+
+[facts.identity.name]
+value = "c500"
+unit = "name"
+origin = "vendor"
+source = "https://www.metax-tech.com/"
+conditions = "MetaX C500 analysis product"
+
+[facts.compute.sm_count]
+value = 104
+unit = "count"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "104 APs"
+
+[facts.compute.sm_clock_hz]
+value = 1125000000
+unit = "Hz"
+origin = "measured"
+source = "mx-smi --show-dpm all on MXC500 (2026-11-04): level 9 = 1125 MHz; in-kernel clock64() probe reads 1.1232 GHz under load"
+conditions = "DPM level 9 is the highest XCORE level and mx-smi reads 1125 MHz under a sustained GEMM. torch's static clock_rate field reports 1.6 GHz but is not the operating clock. Used for shared-memory and scalar-service rates"
+
+[facts.memory.hbm.capacity]
+value = 68283269120
+unit = "byte"
+origin = "measured"
+source = "torch.cuda.get_device_properties(0) on MetaX C500 (2026-11-04)"
+conditions = "total_memory = 68,283,269,120 B (about 63.6 GiB); not used by the roofline"
+
+[facts.memory.hbm.owner]
+value = "target"
+unit = "name"
+origin = "derived"
+source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
+conditions = "one HBM pool shared by all APs of this single-device target"
+
+[facts.memory.hbm.bandwidth]
+value = 1843200000000
+unit = "byte/s"
+origin = "reference"
+source = "maca-perf-model skill: C500 nominal HBM (1.80 TB/s; 16ch x 256b x 3.6 Gbps)"
+conditions = "Design peak (vendor nominal). Measured envelopes (perf_data/bandwidth/20260818_MetaX_C500, L2-flushed fits): read-only 1624, torch-add 1490.5, cub-transform 1483.4, paged 1468.9 GB/s. torch on MXC500 (2026-11-04): 1 GiB copy read+write 1383 GB/s, 1 GiB sum read 1583 GB/s. The roofline denominator is the design peak; the measured envelope answers attained-rate questions."
+
+[facts.memory.gmem.latency]
+value = 400
+unit = "ns"
+origin = "measured"
+source = "pointer-chase on MXC500 (2026-11-04), 64 MiB random permutation"
+conditions = "338 ns at 1 chain/AP, 373 at 2, 404 at 4, 453 at 8; the earlier 600 ns figure was an estimate"
+
+[facts.memory.l2.capacity]
+value = 8388608
+unit = "byte"
+origin = "reference"
+source = "maca-perf-model skill: C600/C600U/C600UL L2 = 2 MiB"
+conditions = "C500 L2 = 8 MiB per device"
+
+[facts.memory.l2.bandwidth]
+status = "unavailable"
+conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
+
+[facts.throughput.f32]
+value = 29952000000000
+unit = "flop/s"
+origin = "reference"
+source = "MetaX product table (2026-11-04): FP32 30 TFLOPS; mcBLAS f32 GEMM measured 29.75 TFLOPS with TF32 disabled"
+conditions = "the scalar FFMA loop reaches 14.9 TFLOPS (64 FMA/clock/AP at 1.123 GHz), half the vendor caliber; the design fact keeps the vendor value that an f32 GEMM attains. The mega_mhc S1 is memory-bound so this peak is not binding"
+
+[facts.throughput.tf32]
+value = 120000000000000
+unit = "flop/s"
+origin = "derived"
+source = "BF16 16x16x16 MMA peak divided by 2: the TF32 MMA is 16x16x8, half the K per instruction at the same issue slot"
+conditions = "No bare-MMA TF32 probe is recorded for C500. The derivation is the instruction shape: mma_16x16x8tf32 carries half the MACs of mma_16x16x16bf16 per issue, and the C500 trace model puts TF32 on the same 16-cycle MMA slot as BF16 (docs/c500_tf32_mma_slot_utilization_audit_20260830.md). Cross-check on the sibling product: mxvs ops non-blas TF32 on C600 measured 96.46 TFLOPS against this same rule's 96.675 (99.8%). mxBLAS f32 GEMM on MXC500 with TF32 enabled (2026-11-04) read 107.25 TFLOPS (89.4% of this figure); with TF32 disabled it read 29.75 TFLOPS, the FP32 FFMA caliber. The FFMA fact above is not this rate."
+
+[facts.throughput.f16]
+value = 240000000000000
+unit = "flop/s"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "16x16x16 MMA; 104 AP"
+
+[facts.throughput.bf16]
+value = 240000000000000
+unit = "flop/s"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "Nominal 16x16x16 MMA peak (240 PCIe / 280 OAM); INT8 measured 477.9/480 TOPS (99.6%) but INT8 has no ThroughputFacts key in this schema. mxBLAS GEMM on MXC500 (2026-11-04): bf16 228.9 TFLOPS (95.4% of nominal); int8 _int_mm 381.7 TOPS at 8192 and 353.5 at 16384 (GEMM-achieved, below the bare-MMA probe)"
+
+[facts.throughput.fp8e4m3]
+status = "unavailable"
+conditions = "no native FP8 MMA on this product; FP8 is emulated by BF16 on this architecture"
+
+[facts.throughput.f4e2m1]
+status = "unavailable"
+conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
+
+[facts.service.integer]
+value = 72000000000
+unit = "op/s"
+origin = "derived"
+source = "64 integer results/clock/AP x 1.125 GHz"
+conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
+
+[facts.service.predicate]
+value = 72000000000
+unit = "op/s"
+origin = "derived"
+source = "64 predicate results/clock/AP x 1.125 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.select]
+value = 72000000000
+unit = "op/s"
+origin = "derived"
+source = "64 select results/clock/AP x 1.125 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.special]
+value = 18000000000
+unit = "op/s"
+origin = "derived"
+source = "16 special results/clock/AP x 1.125 GHz"
+conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"

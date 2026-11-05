@@ -1,0 +1,131 @@
+[spec]
+schema = "tilefoundry.cuda.device/v3"
+kind = "device"
+id = "maca.c600"
+
+[compatibility]
+architectures = ["maca.xcore1500"]
+
+[facts.identity.name]
+value = "c600"
+unit = "name"
+origin = "vendor"
+source = "https://www.metax-tech.com/"
+conditions = "MetaX C600-A (MXC600-A) analysis product; the maca-perf-model names this row C600"
+
+[facts.compute.sm_count]
+value = 32
+unit = "count"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "32 APs"
+
+[facts.compute.sm_clock_hz]
+value = 1475000000
+unit = "Hz"
+origin = "measured"
+source = "mx-smi --show-dpm all on MXC600-A (2026-11-04): level 9 = 1475 MHz; in-kernel clock64() reads 1.4729 GHz under load"
+conditions = "the DPM ceiling is 1475 MHz and mx-smi already read 1475 MHz under mxvs load (2026-10-27); torch's static clock_rate (1.6 GHz) is not the operating clock. Used for shared-memory and scalar-service rates"
+
+[facts.memory.hbm.capacity]
+value = 77175193600
+unit = "byte"
+origin = "measured"
+source = "torch.cuda.get_device_properties(0) on MetaX C600-A (2026-11-04)"
+conditions = "total_memory = 77,175,193,600 B (72 GiB class); not used by the roofline"
+
+[facts.memory.hbm.owner]
+value = "target"
+unit = "name"
+origin = "derived"
+source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
+conditions = "one HBM pool shared by all APs of this single-device target"
+
+[facts.memory.hbm.bandwidth]
+value = 1638000000000
+unit = "byte/s"
+origin = "reference"
+source = "maca-perf-model skill: C600 nominal HBM (1.638 TB/s)"
+conditions = "Design peak (vendor nominal). Measured envelopes (perf_data/bandwidth/20260818_MetaX_C600-A): read-only 979.9, torch-add 1000.6, cub-transform 981.0, copy 829.1 GB/s. mxvs 0.0.1 (2026-10-27, MXC600-A GPU0/die 0 BDF 0000:07:00.0, 10 GB): read-only 1062-1063, kernel-copy 856.4-856.5 GB/s; the 64 MB-10 GB sweep read 971.6-1063.3, copy 830.3-856.6 GB/s (a different tool and mode; recipe in tilefoundry spec maca/mxvs). torch on MXC600-A (2026-11-04): 1 GiB copy read+write 808, sum read 988 GB/s. The roofline denominator is the design peak."
+
+[facts.memory.gmem.latency]
+value = 400
+unit = "ns"
+origin = "measured"
+source = "pointer-chase on MXC600-A (2026-11-04), 64 MiB random permutation"
+conditions = "336 ns at 1 chain/AP, 356 at 2, 373 at 4, 394 at 8"
+
+[facts.memory.l2.capacity]
+value = 2097152
+unit = "byte"
+origin = "reference"
+source = "maca-perf-model skill: C600/C600U/C600UL L2 = 2 MiB"
+conditions = "C600 L2 = 2 MiB per device"
+
+[facts.memory.l2.bandwidth]
+status = "unavailable"
+conditions = "MetaX publishes no static L2 bandwidth; the roofline uses HBM."
+
+[facts.throughput.f32]
+value = 12083200000000
+unit = "flop/s"
+origin = "derived"
+source = "32 AP x 128 FP32 lanes/AP x 2 FLOP x 1.475 GHz"
+conditions = "the scalar FFMA probe on MXC600-A (2026-11-04) reaches 5.94 TFLOPS = 64 FMA/clock/AP at 1.473 GHz, and the vendor caliber counts 2x that; the mega_mhc S1 is memory-bound so this peak is not binding"
+
+[facts.throughput.tf32]
+value = 96675000000000
+unit = "flop/s"
+origin = "derived"
+source = "BF16 16x16x16 MMA peak divided by 2: the TF32 MMA is 16x16x8, half the K per instruction at the same issue slot"
+conditions = "Cross-checked by measurement: mxvs 0.0.1 ops non-blas on C600 (2026-10-27) read 96.46 TFLOPS, 99.8% of this figure; mxvs --blas GEMM read 80.22 (83.0%). mxBLAS f32 GEMM with TF32 enabled on MXC600-A (2026-11-04) read 83.41 TFLOPS (86.3%); with TF32 disabled the BLAS path read 2.27 and is not a usable FFMA caliber. The design fact stays derived because no bare-MMA TF32 probe exists; the mxvs readings are GEMM-achieved. The FFMA fact above is not this rate."
+
+[facts.throughput.f16]
+value = 193350000000000
+unit = "flop/s"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "16x16x16 MMA; 32 AP. FP16 shares the BF16 issue rate, so the same figures apply; mxvs 0.0.1 (2026-10-27, die 0): ops --blas GEMM 185.79 TFLOPS, non-blas ops 192.95"
+
+[facts.throughput.bf16]
+value = 193350000000000
+unit = "flop/s"
+origin = "reference"
+source = "maca-perf-model skill"
+conditions = "Nominal 16x16x16 MMA peak; no bare-MMA probe for C600 is recorded in the workspace. mxvs 0.0.1 (2026-10-27, die 0): ops --blas GEMM 185.8 TFLOPS, non-blas ops 192.97 (99.8% of nominal, consistent with the 1475 MHz XCORE clock mx-smi reads under load). mxBLAS GEMM on MXC600-A (2026-11-04): bf16 182.9 TFLOPS (94.6% of nominal), int8 _int_mm 351.5 TOPS (91.1%). FP16 shares the issue rate, so the same figures apply"
+
+[facts.throughput.fp8e4m3]
+status = "unavailable"
+conditions = "no native FP8 MMA on this product; FP8 is emulated by BF16 on this architecture. Confirmed by mxvs 0.0.1 (2026-10-27): ops --models rejects fp8 and accepts only int8, bf16, fp16_matrix, tf32"
+
+[facts.throughput.f4e2m1]
+status = "unavailable"
+conditions = "no FP4 MMA peak is published in the maca-perf-model skill; mcDeepGemm uses FP4 as a storage format."
+
+[facts.service.integer]
+value = 94400000000
+unit = "op/s"
+origin = "derived"
+source = "64 integer results/clock/AP x 1.475 GHz"
+conditions = "per-AP scalar envelope; the analysis multiplies by AP count. Same conservative 64/clock assumption as the CUDA target."
+
+[facts.service.predicate]
+value = 94400000000
+unit = "op/s"
+origin = "derived"
+source = "64 predicate results/clock/AP x 1.475 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.select]
+value = 94400000000
+unit = "op/s"
+origin = "derived"
+source = "64 select results/clock/AP x 1.475 GHz"
+conditions = "same scalar envelope as integer"
+
+[facts.service.special]
+value = 23600000000
+unit = "op/s"
+origin = "derived"
+source = "16 special results/clock/AP x 1.475 GHz"
+conditions = "rsqrt/exp-style special-function envelope; same 16/clock assumption as the CUDA target"

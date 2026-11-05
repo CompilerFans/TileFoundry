@@ -165,13 +165,16 @@ def local_duration_ns(
     return max(compute_ns, memory_ns, link_ns)
 
 
-def inflight_bytes(call: Call, scope, target, level: str) -> int | None:
+def inflight_bytes(
+    call: Call, scope, target, level: str, *, accesses_per_thread: int = 1
+) -> int | None:
     """Bytes one parallel unit keeps in flight for *call*'s traffic at *level*.
 
     An asynchronous copy (TMA, ``cp.async``) keeps every stage of its buffer in
     flight: one unit's bytes at *level* times the slots its buffer declares. A
-    synchronous access keeps one 16-byte access per thread of the unit, and as
-    many threads as the finest level allows when the program states none.
+    synchronous access keeps 16-byte accesses per thread of the unit -- as many
+    accesses as the program keeps outstanding, and as many threads as the finest
+    level allows when the program states none.
     """
     facts = target.get_facts(TopologyFacts)
     unit = facts.parallel()
@@ -187,7 +190,7 @@ def inflight_bytes(call: Call, scope, target, level: str) -> int | None:
     threads = finest.max_logical_units
     if scope.mesh is not None and finest.name in {item.name for item in scope.mesh.topologies}:
         threads = min(threads, scope.mesh_positions(finest.name) // scope.mesh_positions(unit.name))
-    return None if threads is None else threads * 16
+    return None if threads is None else threads * 16 * accesses_per_thread
 
 
 def _call_cost_record(

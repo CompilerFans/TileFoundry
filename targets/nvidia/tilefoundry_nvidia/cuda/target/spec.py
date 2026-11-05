@@ -21,6 +21,11 @@ H200_SXM_ID = "nvidia.h200_sxm"
 B200_SXM_ID = "nvidia.b200_sxm"
 
 _THROUGHPUT_DTYPE_NAMES = ("f32", "f16", "bf16", "fp8e4m3", "f4e2m1")
+#: A dtype a document may price without being required to: a product whose
+#: analysis vocabulary names it states the fact, and one that never did is
+#: unchanged. A stated key is read and priced; an absent one is not a
+#: declaration of absence, unlike the names above.
+_OPTIONAL_THROUGHPUT_DTYPE_NAMES = ("tf32",)
 
 
 def _memory_owner(reader: SchemaReader, path: str) -> str:
@@ -108,10 +113,20 @@ def build_cuda_device(document: HardwareDocument) -> CudaDevice:
     ``_SERVICE_KINDS`` names every service a device may state a throughput for.
     One the document leaves out is absent rather than zero, so a consumer that
     needs it refuses instead of pricing that work at nothing.
+
+    ``_OPTIONAL_THROUGHPUT_DTYPE_NAMES`` is the same shape for a dense dtype a
+    document may or may not price, so a product that states it gains the rate
+    without every other document having to declare it absent.
     """
     reader = SchemaReader(document)
     dense_flops: list[tuple[DType, int]] = []
     for dtype_name in _THROUGHPUT_DTYPE_NAMES:
+        peak = reader.optional_integer(f"throughput.{dtype_name}", unit="flop/s")
+        if peak is not None:
+            dense_flops.append((getattr(DType, dtype_name), peak))
+    for dtype_name in _OPTIONAL_THROUGHPUT_DTYPE_NAMES:
+        if f"throughput.{dtype_name}" not in document.facts:
+            continue
         peak = reader.optional_integer(f"throughput.{dtype_name}", unit="flop/s")
         if peak is not None:
             dense_flops.append((getattr(DType, dtype_name), peak))

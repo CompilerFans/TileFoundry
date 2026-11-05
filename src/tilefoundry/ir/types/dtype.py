@@ -51,6 +51,7 @@ class BoolDType(DType):
 
 DType.f64 = FloatDType(name="f64", bit_width=64, exponent_bits=11, mantissa_bits=52)
 DType.f32 = FloatDType(name="f32", bit_width=32, exponent_bits=8, mantissa_bits=23)
+DType.tf32 = FloatDType(name="tf32", bit_width=32, exponent_bits=8, mantissa_bits=10)
 DType.f16 = FloatDType(name="f16", bit_width=16, exponent_bits=5, mantissa_bits=10)
 DType.bf16 = FloatDType(name="bf16", bit_width=16, exponent_bits=8, mantissa_bits=7)
 DType.fp8e4m3 = FloatDType(name="fp8e4m3", bit_width=8, exponent_bits=4, mantissa_bits=3)
