@@ -542,7 +542,7 @@ def test_analyze_reports_retained_occurrences(tmp_path) -> None:
         "footprint-precision=exact peak=gmem:90.00KiB persistent=gmem:30.00KiB",
         f"# roofline ideal-ns={bound['ideal_ns']} bound-by={bound['bound_by']}",
         "# performance root=MoEMegaKernel::experts "
-        f"predicted-ns={summary['timeline']['end_ns']} wave=132/132",
+        f"predicted-ns={summary['timeline']['end_ns']} wave=132/132 complete=True",
     ]
     assert payload["functions"][0]["totals"]["flops"] == {
         name: spread["total"] for name, spread in cost["flops"].items()
