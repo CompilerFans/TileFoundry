@@ -65,19 +65,28 @@ def _memory_ns(crossed: int, facts: ThroughputFacts) -> int:
     return -(-(crossed * 1_000_000_000) // facts.memory_bandwidth_bytes_per_second)
 
 
-def _bound(compute_ns: int, memory_ns: int, *, has_work: bool) -> RooflineMetadata:
+def _bound(
+    compute_ns: int,
+    memory_ns: int,
+    *,
+    has_work: bool,
+    launch_ns: int = 0,
+) -> RooflineMetadata:
     """Combine the two sides into one bound and name the one that set it.
 
     A nanosecond is owed by what this could have priced: work of a rated kind
     whose own rate is missing reports at least one, because reporting zero for
     it would read as free. Bytes at a level with no published bandwidth owe
     nothing -- no rate was ever stated for them, so no floor follows.
+
+    ``launch_ns`` is not overlapped by either side: a kernel pays its launch
+    before the first byte moves, so it is added to the larger of the two.
     """
     ideal = max(compute_ns, memory_ns)
     if not ideal:
         ideal = 1 if has_work else 0
     if not ideal:
-        bound_by = "none"
+        bound_by = "launch" if launch_ns else "none"
     elif compute_ns and compute_ns == memory_ns:
         bound_by = "balanced"
     elif memory_ns > compute_ns:
@@ -89,7 +98,8 @@ def _bound(compute_ns: int, memory_ns: int, *, has_work: bool) -> RooflineMetada
     return RooflineMetadata(
         compute_ns=compute_ns,
         memory_ns=memory_ns,
-        ideal_ns=ideal,
+        launch_ns=launch_ns,
+        ideal_ns=ideal + launch_ns,
         bound_by=bound_by,
     )
 
@@ -98,6 +108,8 @@ def _cost_bound(
     cost: ComputeCostMetadata,
     moved: MemoryMetadata | RegionMemoryMetadata,
     facts: ThroughputFacts,
+    *,
+    launch_ns: int = 0,
 ) -> RooflineMetadata:
     """Bound one occurrence from the work it does and the bytes it moves.
 
@@ -117,6 +129,7 @@ def _cost_bound(
         _compute_ns(_totals(cost.flops), facts),
         _memory_ns(crossed, facts),
         has_work=bool(any(value for _name, value in _totals(cost.flops)) or crossed),
+        launch_ns=launch_ns,
     )
 
 
@@ -201,7 +214,15 @@ def analyze_roofline(
             f"function {function.name!r}: roofline needs the traffic root record "
             "the memory family states for every function it measures"
         )
-    attach(function, _cost_bound(total, moved, visitor.facts(context, visitor.inflight)))
+    attach(
+        function,
+        _cost_bound(
+            total,
+            moved,
+            visitor.facts(context, visitor.inflight),
+            launch_ns=options.launch_latency_ns,
+        ),
+    )
 
 
 __all__ = ["SELECTOR", "analyze_roofline"]

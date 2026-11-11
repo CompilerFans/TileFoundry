@@ -291,6 +291,10 @@ class RegionMemoryMetadata(IRMetadata):
 class RooflineMetadata(IRMetadata):
     """A lower bound on time, and which side of the machine sets it.
 
+    ``launch_ns`` is the fixed dispatch-and-drain cost a function's one launch
+    pays before any call inside it runs; it is part of ``ideal_ns`` and is
+    zero unless the analysis was told what a launch costs on the target.
+
     ``bound_by`` names the resource the bound came from, so a caller reads a
     conclusion rather than re-deriving which of two numbers was larger.
 
@@ -303,6 +307,7 @@ class RooflineMetadata(IRMetadata):
 
     compute_ns: int = 0
     memory_ns: int = 0
+    launch_ns: int = 0
     ideal_ns: int = 0
     bound_by: str = "none"
 

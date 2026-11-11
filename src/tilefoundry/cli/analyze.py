@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Sequence
 
 from tilefoundry.analysis import analyze
+from tilefoundry.analysis.performance import PerformanceOptions
 from tilefoundry.cli.source import checked_program
 from tilefoundry.inspection import PythonPrintOptions, as_script
 from tilefoundry.inspection.analysis_report import (
@@ -115,12 +116,18 @@ def run_authored_analysis(
     as_json: bool = False,
     operands: bool = False,
     dims: Sequence[str] | None = None,
+    accesses_in_flight: int | None = None,
+    resident_units: int | None = None,
+    launch_latency_ns: int | None = None,
 ) -> int:
     """Analyse one authored HIR selection and print what was found.
 
     One public call resolves the requested roots' union closure. Each member
     runs once on one view, and Metadata ownership keeps one family from changing
-    another's records.
+    another's records. The three performance inputs -- outstanding accesses per
+    thread, resident units per physical unit, and the one launch's fixed cost --
+    are stated here because the analyzed program cannot know its own compiled
+    residency or dispatch cost.
     """
     disarmed = _watch(_ANALYSIS_TIMEOUT_SECONDS)
     try:
@@ -136,11 +143,21 @@ def run_authored_analysis(
             _write_report(out_path, annotated)
             return 0
 
+        stated = {
+            name: value
+            for name, value in (
+                ("accesses_in_flight_per_thread", accesses_in_flight),
+                ("resident_units_per_physical", resident_units),
+                ("launch_latency_ns", launch_latency_ns),
+            )
+            if value is not None
+        }
         result = analyze(
             checked,
             root,
             analysis=analyses,
             topology_level=topology,
+            options=PerformanceOptions(**stated) if stated else None,
         )
         rendered = render_analysis(result, operands=operands and not as_json)
         if as_json:

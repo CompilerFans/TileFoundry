@@ -41,10 +41,16 @@ class PerformanceOptions:
     Neither changes a position's work, only how many run together and how
     many bytes stay in flight. ``resident`` is the achieved residency, not
     a structural ceiling: threads bound it, resources can lower it.
+
+    ``launch_latency_ns`` is the fixed cost one launch pays before any of
+    that work starts -- the dispatch and drain a kernel takes whatever its
+    grid. It is added once to a function's roofline, not per call: the
+    calls inside a kernel overlap, the launch does not.
     """
 
     resident_units_per_physical: int = 1
     accesses_in_flight_per_thread: int = 1
+    launch_latency_ns: int = 0
 
     def __post_init__(self) -> None:
         for name in ("resident_units_per_physical", "accesses_in_flight_per_thread"):
@@ -53,6 +59,11 @@ class PerformanceOptions:
                 raise ValueError(
                     f"performance: {name} must be a positive integer, got {value!r}"
                 )
+        launch = self.launch_latency_ns
+        if isinstance(launch, bool) or not isinstance(launch, int) or launch < 0:
+            raise ValueError(
+                f"performance: launch_latency_ns must be a non-negative integer, got {launch!r}"
+            )
 
 
 @dataclass

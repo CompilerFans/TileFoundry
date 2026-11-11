@@ -13,8 +13,16 @@ its per-CTA weight re-read, which is what decides the HBM roofline:
 
 Run from the TileFoundry checkout:
 
-    tilefoundry analyze targets/maca/examples/mega_mhc_s1.py:S1MixGemm \
-        /tmp/s1.txt --compute-cost --memory --roofline
+    tilefoundry analyze targets/maca/tilefoundry_maca/maca/models/mega_mhc_s1.py:S1MixGemm \
+        /tmp/s1.txt --compute-cost --memory --roofline \
+        --accesses-in-flight 10 --launch-latency-ns 2800
+
+The two stated inputs are what the program cannot know about its own lowering.
+`--accesses-in-flight 10` is the S1 pass's read pipeline: two `x` passes and
+four routes times two passes, one 16-byte `Bf16x8` each, all outstanding at
+once -- without it the model prices one access per thread and Little's law caps
+the whole grid far below HBM. `--launch-latency-ns 2800` is what one measured
+empty launch costs on this stack, paid once before any of the traffic moves.
 
 The `wsum` output exists only to keep the weight read in the dataflow; it is
 not part of the kernel.

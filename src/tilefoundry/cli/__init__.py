@@ -64,6 +64,20 @@ def _project_summary() -> str:
     return metadata("tilefoundry")["Summary"].rstrip(".")
 
 
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"expected a positive integer, got {text!r}")
+    return value
+
+
+def _non_negative(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"expected a non-negative integer, got {text!r}")
+    return value
+
+
 def _add_source_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "source",
@@ -187,6 +201,30 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "add what each operand of a call moved to its annotation; the JSON "
             "report carries it either way"
+        ),
+    )
+    analyze.add_argument(
+        "--accesses-in-flight",
+        type=_positive,
+        metavar="N",
+        help=(
+            "synchronous accesses one thread keeps outstanding; raises the bytes "
+            "one unit holds in flight and so the bandwidth Little's law allows"
+        ),
+    )
+    analyze.add_argument(
+        "--resident-units",
+        type=_positive,
+        metavar="N",
+        help="units of the selected level one physical unit holds at once",
+    )
+    analyze.add_argument(
+        "--launch-latency-ns",
+        type=_non_negative,
+        metavar="NS",
+        help=(
+            "fixed cost one launch pays whatever its grid; added once to the "
+            "function's roofline, not to every call"
         ),
     )
     analyze.add_argument(
@@ -388,6 +426,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             as_json=args.json,
             operands=args.operands,
             dims=args.dim,
+            accesses_in_flight=args.accesses_in_flight,
+            resident_units=args.resident_units,
+            launch_latency_ns=args.launch_latency_ns,
         )
     except (AnalysisError, VerifyError, OSError, TypeError, ValueError) as error:
         print(f"tilefoundry: error: {error}", file=sys.stderr)

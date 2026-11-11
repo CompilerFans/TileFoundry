@@ -240,7 +240,12 @@ class PythonPrinter(PrinterBase, ExprFunctor[str], TypeFunctor[str]):
 
     def print_RooflineMetadata(self, record, **_):
         return self._record(
-            "roofline", (("ideal_ns", record.ideal_ns, 0), ("bound_by", record.bound_by, "none"))
+            "roofline",
+            (
+                ("launch_ns", record.launch_ns, 0),
+                ("ideal_ns", record.ideal_ns, 0),
+                ("bound_by", record.bound_by, "none"),
+            ),
         )
 
     def print_PerformanceMetadata(self, record, **_):

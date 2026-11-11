@@ -506,6 +506,36 @@ def test_parallel_fill_prices_residency_and_outstanding_accesses() -> None:
     assert predicted == {(1, 1): 192, (2, 1): 99, (1, 4): 58, (2, 4): 32}
 
 
+def test_launch_latency_is_paid_once_at_the_function() -> None:
+    """A launch is paid before any call runs, so the bound carries it once.
+
+    The same program priced with and without a stated launch cost differs by
+    exactly that cost at the function and by nothing at the calls inside it:
+    the calls overlap inside one kernel, the dispatch does not.
+    """
+    _ParallelFill = load_authored_ir(f"{ANALYSIS / 'parallel_fill.py'}:_ParallelFill")
+    checked = check_program(_ParallelFill, _ParallelFill.entry_function())
+    bare = get_metadata(
+        analyze(*checked, analysis="roofline").function, RooflineMetadata
+    )
+    paid = get_metadata(
+        analyze(
+            *checked,
+            analysis="roofline",
+            options=PerformanceOptions(launch_latency_ns=2_500),
+        ).function,
+        RooflineMetadata,
+    )
+
+    assert bare.launch_ns == 0
+    assert paid.launch_ns == 2_500
+    assert paid.compute_ns == bare.compute_ns
+    assert paid.memory_ns == bare.memory_ns
+    assert paid.bound_by == bare.bound_by
+    assert paid.ideal_ns == max(paid.compute_ns, paid.memory_ns) + 2_500
+    assert paid.ideal_ns == bare.ideal_ns + 2_500
+
+
 def test_prediction_repeats_the_local_timeline_once_per_wave() -> None:
     """A whole-grid roofline is not a per-wave floor.
 

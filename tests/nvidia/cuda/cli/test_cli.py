@@ -80,6 +80,36 @@ def test_analyze_disarms_watchdog(
     assert disarmed.is_set()
 
 
+def test_analyze_states_the_launch_cost_it_was_given(tmp_path) -> None:
+    """The stated dispatch cost reaches the report and the function's bound."""
+    source = FIXTURES / "cli/neighbours.py"
+    report = tmp_path / "report.txt"
+    assert (
+        cli.main(
+            [
+                "analyze",
+                f"{source}:Sound",
+                str(report),
+                "--roofline",
+                "--launch-latency-ns",
+                "2500",
+            ]
+        )
+        == 0
+    )
+    header = next(
+        line for line in report.read_text().splitlines() if line.startswith("# roofline")
+    )
+    assert "launch-ns=2500" in header
+
+    plain = tmp_path / "plain.txt"
+    assert cli.main(["analyze", f"{source}:Sound", str(plain), "--roofline"]) == 0
+    plain_header = next(
+        line for line in plain.read_text().splitlines() if line.startswith("# roofline")
+    )
+    assert "launch-ns=" not in plain_header
+
+
 def test_root_selector_ignores_sibling_roots(tmp_path, capsys) -> None:
     """A selector names one root, and the rest of the file is a different question.
 
