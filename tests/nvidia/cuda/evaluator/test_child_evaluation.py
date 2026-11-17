@@ -16,8 +16,11 @@ from pathlib import Path
 import pytest
 import torch
 
+from examples.fsdp_training.reference import check_training
 from tests.core._corpus import Case, case, check_case, special
-from tilefoundry.evaluator import evaluate
+from tilefoundry import analysis
+from tilefoundry.interfaces import evaluator
+from tilefoundry.ir import core
 
 _DEV = "cpu"
 SCALED_MODULES = Path(__file__).parents[1] / "fixtures" / "shapes" / "scaled_modules.py"
@@ -58,15 +61,15 @@ class FusedScaledParent(ChildReadingCase):
         w = torch.tensor([2.0, 3.0, 4.0, 5.0])
         reading = state.load(_Weights({"scaled.w": w}))
 
-        assert torch.equal(evaluate(reading.fused, x), x * w)
+        assert torch.equal(evaluator.evaluate(reading.fused, x), x * w)
 
     def two_independent_readings(self, state):
         x = torch.ones(4)
         first = state.load(_Weights({"scaled.w": torch.full((4,), 2.0)}))
         second = state.load(_Weights({"scaled.w": torch.full((4,), 5.0)}))
 
-        assert torch.equal(evaluate(second.fused, x), torch.full((4,), 5.0))
-        assert torch.equal(evaluate(first.fused, x), torch.full((4,), 2.0))
+        assert torch.equal(evaluator.evaluate(second.fused, x), torch.full((4,), 5.0))
+        assert torch.equal(evaluator.evaluate(first.fused, x), torch.full((4,), 2.0))
 
 
 @case
@@ -80,7 +83,7 @@ class TwoBindingsOfOneChild(ChildReadingCase):
             _Weights({"left.w": torch.full((4,), 2.0), "right.w": torch.full((4,), 7.0)})
         )
 
-        assert torch.equal(evaluate(reading.both, x), torch.full((4,), 9.0))
+        assert torch.equal(evaluator.evaluate(reading.both, x), torch.full((4,), 9.0))
 
 
 @case
@@ -93,7 +96,7 @@ class LoopedChildCall(ChildReadingCase):
         w = torch.full((4,), 2.0)
         reading = state.load(_Weights({"scaled.w": w}))
 
-        assert torch.equal(evaluate(reading.looped, x), x * w * w * w)
+        assert torch.equal(evaluator.evaluate(reading.looped, x), x * w * w * w)
 
 
 @case
@@ -102,14 +105,46 @@ class DispatchVariantChildCall(ChildReadingCase):
     name: str | None = "_Dispatch"
 
     def guard(self, state, problems):
-        child = state.children["scaled"]
         (variant,) = state.entry_function().variants
-        assert variant.body.target is child
+        assert variant.body.target == core.FunctionRef(("scaled",), None)
         assert len(variant.body.args) == 1
-        assert [p.is_const for p in variant.body.target.elements[0].entry_function().params] == [
+        assert [p.is_const for p in core.resolve(state, variant.body.target)[1].params] == [
             False,
             True,
         ]
+
+
+class FsdpTrainingExample(ChildReadingCase):
+    """The FSDP example's gather, block and backward slots train like dense PyTorch."""
+
+    def guard(self, state, problems):
+        module, _ = analysis.check_program(state, state.entry_function())
+        errors = check_training(module)
+        assert set(errors) == {"logits", "loss", "gradients", "parameters", "momentum"}
+
+
+@case
+class FsdpRelease1(FsdpTrainingExample):
+    path: Path = EVALUATOR / "fsdp_training_example.py"
+    name: str | None = "Release1"
+
+
+@case
+class FsdpRetain1(FsdpTrainingExample):
+    path: Path = EVALUATOR / "fsdp_training_example.py"
+    name: str | None = "Retain1"
+
+
+@case
+class FsdpRelease2(FsdpTrainingExample):
+    path: Path = EVALUATOR / "fsdp_training_example.py"
+    name: str | None = "Release2"
+
+
+@case
+class FsdpRetain2(FsdpTrainingExample):
+    path: Path = EVALUATOR / "fsdp_training_example.py"
+    name: str | None = "Retain2"
 
 
 CASES = special(ChildReadingCase)

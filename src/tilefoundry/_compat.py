@@ -37,3 +37,11 @@ def tuple_annotation(item):
     return GenericAlias(tuple, (item,))
 
 __all__ = ["StrEnum", "tomllib", "tuple_annotation"]
+
+
+try:  # Python 3.12
+    from typing import override
+except ImportError:  # pragma: no cover - Python 3.10/3.11
+    def override(method):
+        """The Python 3.12 ``override`` as an identity decorator."""
+        return method

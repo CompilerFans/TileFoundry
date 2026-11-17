@@ -10,7 +10,7 @@ is a different program on every machine. They are four Modules over one builder.
 """
 
 from tilefoundry.dsl import *
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry_nvidia import cuda
 
 _WAVE = 128
 
@@ -37,7 +37,7 @@ def _built(batch: int, heads: int, kv: int, dim: int, page: int, dtype: str):
 
     @module(
         entry="mha_decode_paged",
-        target=CudaTarget("nvidia.h200_sxm"),
+        target=cuda.Target("nvidia.h200_sxm"),
         topologies=(Topology("cta", batch * heads * split),),
     )
     class MhaDecodePaged:
@@ -129,10 +129,22 @@ def _built(batch: int, heads: int, kv: int, dim: int, page: int, dtype: str):
                     tf.full_like(score, value=masked),
                 )
 
-                peak = tf.reduce(live, axes=(-3,), keepdim=True, kind="max")
+                peak = tf.reshard(
+                    tf.reduce(live, axes=(-3,), keepdim=True, kind="max"),
+                    (batch @ cta.seq, 1, 1, heads @ cta.head, 1),
+                    "rmem",
+                )
                 weight = tf.exp(live - peak)
-                total = tf.reduce(weight, axes=(-3,), keepdim=False, kind="sum")
-                blended = tf.reduce(weight * v32, axes=(-3,), keepdim=False, kind="sum")
+                total = tf.reshard(
+                    tf.reduce(weight, axes=(-3,), keepdim=False, kind="sum"),
+                    (batch @ cta.seq, 1, heads @ cta.head, 1),
+                    "rmem",
+                )
+                blended = tf.reshard(
+                    tf.reduce(weight * v32, axes=(-3,), keepdim=False, kind="sum"),
+                    (batch @ cta.seq, 1, heads @ cta.head, dim),
+                    "rmem",
+                )
                 out = tf.cast(blended / total, dtype=dtype)
 
                 return tf.reshard(

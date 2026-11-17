@@ -5,7 +5,7 @@ Module declares its Target; a child declaration defines its own domain, while
 an undeclared child inherits during a visitor walk. Topologies are declared per
 Module: omitting them inherits the owner's hierarchy, while an explicit empty
 tuple declares a topology-free
-domain. A visitor frame supplies inherited context without any
+domain. A visitor context supplies inherited context without any
 Function carrying it.
 """
 
@@ -16,13 +16,12 @@ from pathlib import Path
 import pytest
 
 from tests.core._corpus import Case, case, check_case, special
-from tilefoundry.cli.source import load_authored_ir, load_namespace
+from tilefoundry import cli
 from tilefoundry.dsl import *
-from tilefoundry.ir.core.module import Module
-from tilefoundry.ir.hir.function import Function
-from tilefoundry.ir.module_utils import list_call_paths
-from tilefoundry.target import CpuTarget
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry.interfaces import valuation
+from tilefoundry.ir import core
+from tilefoundry.target import cpu
+from tilefoundry_nvidia import cuda
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 MODULE_CONTEXT = FIXTURES / "logical" / "module_context.py"
@@ -30,7 +29,7 @@ MODULE_CONTEXT = FIXTURES / "logical" / "module_context.py"
 
 def _context():
     """The tree and the topologies it declares, from one run of the fixture."""
-    namespace = load_namespace(str(MODULE_CONTEXT))[0]
+    namespace = cli.load_namespace(str(MODULE_CONTEXT))[0]
     return tuple(
         namespace[name]
         for name in ("ContextTree", "CONTEXT_CTA", "CONTEXT_WARP", "CONTEXT_THREAD")
@@ -41,16 +40,16 @@ def test_target_declaration_defines_domain() -> None:
     """A child's target can differ; an undeclared standalone root has no target."""
     _Root, *_ = _context()
     target = _Root.resolve_target()
-    assert target == CudaTarget("nvidia.h200_sxm")
-    assert all(frame.target is target for frame in list_call_paths(_Root).values())
+    assert target == cuda.Target("nvidia.h200_sxm")
+    assert all(ctx.target is target for ctx in valuation.collect_functions(_Root).values())
     forward = _Root.lookup("forward")
-    child = Module("child", (forward,), "forward", target=CpuTarget())
-    root = Module("root", (forward,), "forward", children={"child": ModuleList(child)}, target=target)
+    child = core.Module("child", (forward,), "forward", target=cpu.Target())
+    root = core.Module("root", (forward,), "forward", children={"child": child}, target=target)
     assert root.resolve_target() is target
     assert child.resolve_target() is child.target
 
     with pytest.raises(ValueError, match="Module 'bare'.*no target is declared"):
-        Module("bare", (forward,), "forward").resolve_target()
+        core.Module("bare", (forward,), "forward").resolve_target()
 
 
 def test_topology_tuple_inherits_or_replaces() -> None:
@@ -64,9 +63,9 @@ def test_topology_tuple_inherits_or_replaces() -> None:
     _Root, _CTA, _WARP, _THREAD = _context()
     assert _Root.inherits.topologies is None
     inherits = _Root.inherits
-    frame = next(frame for frame in list_call_paths(_Root).values() if frame.module is inherits)
-    assert frame.topologies == (_CTA, _WARP)
-    assert frame.topologies[1] is _WARP
+    ctx = next(ctx for ctx in valuation.collect_functions(_Root).values() if ctx.module is inherits)
+    assert ctx.topologies == (_CTA, _WARP)
+    assert ctx.topologies[1] is _WARP
 
     assert _Root.topology_free.topologies == ()
     topology_free = _Root.topology_free
@@ -90,7 +89,7 @@ def test_topology_tuple_inherits_or_replaces() -> None:
 )
 def test_module_rejects_non_topology_tuple(invalid) -> None:
     with pytest.raises(TypeError, match="topologies must be a tuple of Topology"):
-        load_authored_ir(str(FIXTURES / "diagnostics" / invalid))
+        cli.load_authored_ir(str(FIXTURES / "diagnostics" / invalid))
 
 
 def test_topology_resolution_names_levels() -> None:
@@ -101,11 +100,11 @@ def test_topology_resolution_names_levels() -> None:
     answer with whichever declaration happened to come first.
     """
     _Root, _CTA, _, _ = _context()
-    with pytest.raises(ValueError, match="effective topology levels are cta, warp"):
+    with pytest.raises(ValueError, match="effective topologies are cta, warp"):
         _Root.resolve_topology("block")
 
     with pytest.raises(ValueError, match="duplicate topology name"):
-        Module(
+        core.Module(
             "dupe",
             (_Root.lookup("forward"),),
             "forward",
@@ -121,15 +120,15 @@ def test_function_context_yields_module() -> None:
     Module that owns it, and a plain ``@func`` stays a Function.
     """
     _, _CTA, _, _ = _context()
-    namespace = load_namespace(str(FIXTURES / "dsl" / "function_context.py"))[0]
+    namespace = cli.load_namespace(str(FIXTURES / "dsl" / "function_context.py"))[0]
     standalone, empty, plain = (namespace[name] for name in ("standalone", "empty", "plain"))
 
-    assert isinstance(standalone, Module) and isinstance(empty, Module)
+    assert isinstance(standalone, core.Module) and isinstance(empty, core.Module)
     assert (standalone.name, standalone.entry) == ("standalone", "standalone")
-    assert standalone.resolve_target() == CudaTarget("nvidia.h200_sxm")
+    assert standalone.resolve_target() == cuda.Target("nvidia.h200_sxm")
     assert standalone.effective_topologies() == (_CTA,)
     assert empty.topologies == ()
-    assert isinstance(plain, Function)
+    assert isinstance(plain, core.Function)
     assert not hasattr(plain, "target") and not hasattr(plain, "topologies")
 
 
@@ -146,8 +145,8 @@ class MemberContext(ModuleContextCase):
     def guard(self, state, problems):
         assert [function.name for function in state.functions] == ["attention"]
         assert list(state.children) == ["softmax"]
-        assert state.children["softmax"].elements[0].topologies == (Topology("thread", 4),)
-        assert list_call_paths(state)["softmax.softmax"].target == CudaTarget("nvidia.h200_sxm")
+        assert state.children["softmax"].topologies == (Topology("thread", 4),)
+        assert valuation.collect_functions(state)[core.FunctionRef(("softmax",), "softmax")].target == cuda.Target("nvidia.h200_sxm")
 
 
 CASES = special(ModuleContextCase)

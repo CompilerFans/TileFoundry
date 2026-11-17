@@ -11,18 +11,18 @@ import pytest
 import torch
 
 import tilefoundry
-import tilefoundry_nvidia.cuda.codegen  # noqa: F401 -- trigger emitter autodiscovery
-from tilefoundry.cli.source import load_authored_ir
-from tilefoundry_nvidia import CudaTarget
+from tests.nvidia.cuda.ops.tir.targets import CUDA_TARGETS, retarget
+from tilefoundry import cli
+from tilefoundry_nvidia import cuda
 
 OPS = Path(__file__).parents[2] / "fixtures" / "ops"
-_CUDA = CudaTarget("nvidia.h200_sxm")
+_CUDA = cuda.Target("nvidia.h200_sxm")
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 def test_copy_crossings_round_trip_exactly() -> None:
     """One compile behind five assertions, each naming the pair that failed."""
-    CopyStorage = load_authored_ir(f"{OPS / 'copy_storage.py'}:CopyStorage")
+    CopyStorage = cli.load_authored_ir(f"{OPS / 'copy_storage.py'}:CopyStorage")
     rm = tilefoundry.compile(CopyStorage, target=_CUDA)
     torch.manual_seed(0)
     a_smem = torch.randn(128, 4, dtype=torch.float32, device="cuda")
@@ -79,16 +79,16 @@ def test_copy_crossings_round_trip_exactly() -> None:
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 def test_plain_window_round_trips_fragments() -> None:
-    """A copy with one plain and one sharded operand moves the instance's slice.
+    """A copy with one plain and one sharded operand moves the unit's slice.
 
     ``local_tensor`` projects each operand through its own shard layout, so a
-    plain operand used to stay whole for every instance: the gmem->rmem leg
+    plain operand used to stay whole for every unit: the gmem->rmem leg
     read the window's first 40 elements into every fragment, and the rmem->gmem
     leg tiled the fragment across the whole window (or, vectorized, read it out
     of bounds -- the tutorial's ``Invalid __local__ read of size 2``). The
-    plain side is the slice the shard side's layout hands this instance.
+    plain side is the slice the shard side's layout hands this unit.
     """
-    RegisterRoundTrip = load_authored_ir(f"{OPS / 'register_round_trip.py'}:RegisterRoundTrip")
+    RegisterRoundTrip = cli.load_authored_ir(f"{OPS / 'register_round_trip.py'}:RegisterRoundTrip")
     rm = tilefoundry.compile(RegisterRoundTrip, target=_CUDA)
     torch.manual_seed(0)
     a = torch.randn(2, 5120, dtype=torch.bfloat16, device="cuda")
@@ -114,7 +114,7 @@ def test_plain_window_enters_row_major() -> None:
     hides it -- write and read share the permutation -- so this test copies
     in once and compares against the input.
     """
-    OneWay = load_authored_ir(f"{OPS / 'one_way_column_pairs.py'}:OneWay")
+    OneWay = cli.load_authored_ir(f"{OPS / 'one_way_column_pairs.py'}:OneWay")
     rm = tilefoundry.compile(OneWay, target=_CUDA)
     a = torch.arange(4 * 64, dtype=torch.float32, device="cuda").view(4, 64)
     out = torch.zeros_like(a)
@@ -125,3 +125,27 @@ def test_plain_window_enters_row_major() -> None:
         "2t+1 of each row, so a transposed or otherwise permuted slice shows "
         "up as out != a exactly where the projection misread the index"
     )
+
+
+@pytest.mark.parametrize("target", CUDA_TARGETS)
+@pytest.mark.parametrize(
+    ("name", "by_columns"), [("ViewIntoParameter", False), ("ColumnsIntoRows", True)]
+)
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
+def test_parameter_copies_by_coordinate(name: str, by_columns: bool, target: cuda.Target) -> None:
+    """A copy into a parameter lands every element at its own coordinate.
+
+    CUDA holds a parameter as one flat mode in memory order, while CuTe numbers
+    a (2, 4) view first mode fastest. Pairing the two by CuTe's number put
+    ``a[1, 0]`` where ``a[0, 1]`` belongs, and two parameters stored in
+    different orders were copied as raw memory.
+    """
+    module = cli.load_authored_ir(f"{OPS / 'parameter_copies.py'}:{name}")
+    rm = tilefoundry.compile(retarget(module, target), target=target)
+    a = torch.arange(8, dtype=torch.float32, device="cuda").view(2, 4)
+    if by_columns:
+        a = a.t().contiguous().t()
+    out = torch.zeros(2, 4, dtype=torch.float32, device="cuda")
+    rm(a, out)
+    torch.cuda.synchronize()
+    assert torch.equal(out, a)

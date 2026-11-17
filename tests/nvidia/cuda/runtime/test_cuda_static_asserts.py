@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry_nvidia import cuda
 
 _ROOT = Path(__file__).resolve().parents[4]
 _SOURCE = Path(__file__).resolve().parent / "cuda" / "static_asserts.cu"
@@ -21,29 +21,28 @@ _INCLUDES = ("-I", str(_ROOT / "targets/nvidia/tilefoundry_nvidia/cuda/codegen/i
 
 CASES: dict[int, str | None] = {
     0: None,
-    1: "a mesh layout's first component must be cute::identity",
-    2: "a mesh layout's offset must be a compile-time number",
+    1: "ops::sync: a mesh layout's first component must be cute::identity",
+    2: "ops::sync: a mesh's first index must be a compile-time number",
     3: "a shard layout must say what each of its mesh's axes does with the tensor",
     4: "make_shard_layout: one attr per mesh axis",
     5: "one attr per mesh axis: this layout has one stride per attr",
-    6: "this attr neither names a tensor axis",
     7: "these shard layouts spread one value over more than one warp",
     8: "ops::reduce (intra-warp tier): this reduce mesh spreads one value",
     9: "the element type must be one float holds exactly",
     10: "the source's projected layout must be a plain cute::Layout",
     11: "the two operands must name one mesh",
-    12: "ops::reduce: a reduce mesh's scope must be cta or thread",
+    12: "ops::reduce: a reduce mesh's topology must be cta or thread",
     14: "these two views share no run wide enough for cp.async",
     15: "the two projected slices must hold the same number of elements",
-    16: "ops::dot (warp tier): the fastest axis of the operands' mesh",
+    16: "ops::dot (warp tier): the operands' fastest mesh axis",
     17: "ops::dot (block tier): the operands' mesh must be a whole number of warps",
     18: "operands must be one atom's lane fragments",
-    19: "ops::sync: a mesh's scope must be cta or thread",
+    19: "ops::sync: a mesh's topology must be cta or thread",
     20: "ops::sync: a CTA mesh needs the module's grid-barrier counter",
     22: "a reduced mesh axis must divide into whole lanes and whole warps",
     24: "ops::copy_async_bulk: both operands must leave the tile whole on every ",
     25: "ops::sync: a mesh that skips warps names no barrier",
-    26: "get<level>: this mesh does not name that level",
+    26: "topology_mode: this mesh does not name that topology",
     27: "operands must be one atom's lane fragments",
     28: "operands must be one atom's lane fragments",
     29: "operands must be one atom's lane fragments",
@@ -96,7 +95,7 @@ def _source_line(error: str) -> int | None:
     return int(line) if Path(of or file).name == _SOURCE.name else None
 
 
-@pytest.mark.parametrize("arch", ["sm_90a", CudaTarget("nvidia.rtx_6000_ada").arch])
+@pytest.mark.parametrize("arch", ["sm_90a", cuda.Target("nvidia.rtx_6000_ada").arch])
 def test_static_asserts_baseline(arch: str) -> None:
     """The positive control, so that failing everywhere cannot read as passing.
 

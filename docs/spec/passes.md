@@ -1,10 +1,8 @@
 # TileFoundry Spec — passes
 
-The pass framework: `Pass` / `ModulePass` / `FunctionPass` /
-`PrimFuncPass` / `PassManager`. A `Pass` is the unit the compiler
-schedules over a `Module`; a transform is one stage in this pipeline,
-not a free function. After the framework, this spec lists the
-implemented passes and their per-pass contracts.
+The pass framework (`Pass`, `ModulePass`, `FunctionPass`, `PrimFuncPass`,
+`PassManager`), then the implemented passes and their contracts. A `Pass` is
+the unit the compiler schedules over a `Module`.
 
 ```mermaid
 flowchart TB
@@ -22,28 +20,19 @@ flowchart TB
 
 ## 1. Role
 
-A `Pass` abstracts every Module-reading or Module-rewriting compile
-step; `PassManager` runs registered passes in registration order. The
-pass framework is:
-
-- a linear pipeline — passes run sequentially in registration order;
-- three pass granularities: `ModulePass` / `FunctionPass` /
-  `PrimFuncPass`;
-- explicit registration — passes are added via `PassManager.add(...)`.
+A `Pass` abstracts every Module-reading or Module-rewriting compile step.
+`PassManager` runs the passes added with `PassManager.add(...)` sequentially,
+in registration order. A pass has one of three granularities: `ModulePass`,
+`FunctionPass` or `PrimFuncPass`.
 
 ## 2. `Pass` base class
 
-
 ```python
 from abc import ABC, abstractmethod
-from tilefoundry.ir.core import Module
+from tilefoundry.ir import core
 
 class Pass(ABC):
-    """A Module → Module pure function.
-
-    Side-effect logging is allowed, but the input Module MUST NOT be
-    mutated — Module is a frozen dataclass, so a mutator returns a new
-    instance.
+    """A Module → Module function.
 
     Attributes:
         name: attribute; Stable dump and log name.
@@ -54,11 +43,15 @@ class Pass(ABC):
     requires: tuple[str, ...] = ()
 
     @abstractmethod
-    def run(self, module: Module) -> Module: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
 
 - constraints:
-  - `run(module)` returns a new `Module`; it does not mutate input.
+  - `run(module)` returns the resulting `Module`. `Module` is mutable. A
+    pass MAY rewrite the Module tree in place (`Module.replace_functions`) and
+    return the same object. Child Modules are shared by identity. The default
+    `FunctionPass.run` / `PrimFuncPass.run` return the input unchanged when no
+    function changed, and otherwise a `dataclasses.replace` copy.
   - Passes MUST NOT depend on global state. All configuration enters
     through constructor parameters or pass-local attributes.
   - Pass failures raise named exceptions (e.g. `VerifyError`); they
@@ -68,9 +61,8 @@ class Pass(ABC):
 
 ### 3.1 `ModulePass`
 
-Runs over the whole `Module` and may add / remove / reorder
-functions. Examples: module-level inline, dead-function elimination,
-synthesizing an entry the module does not yet declare
+Runs over the whole `Module` and may add, remove or reorder functions, for
+example by synthesizing an entry the module does not declare
 ([§7.3](#73-inserthostentrypass)).
 
 ```python
@@ -78,74 +70,54 @@ class ModulePass(Pass):
     """Run over a complete Module."""
 
     @abstractmethod
-    def run(self, module: Module) -> Module: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
 
-- constraints:
-  - `run` returns a new `Module`; inherits the `Pass` no-mutation / no-global-state
-    contract ([§2](#2-pass-base-class)).
+A `ModulePass` inherits the [§2](#2-pass-base-class) contract.
 
 ### 3.2 `FunctionPass`
 
-Visits each `hir.Function`. The framework supplies a default `run`
-that walks `module.functions`, calls `run_function` for HIR
-entries, and reassembles the `Module`.
+Visits each `core.Function` in `module.functions`. The default `run` calls
+`run_function` for HIR entries, passes other entries through, and reassembles
+the `Module`.
 
 ```python
-from tilefoundry.ir.hir import Function as HirFunction
-
 class FunctionPass(Pass):
     """Run independently over each HIR Function."""
 
     @abstractmethod
-    def run_function(self, fn: HirFunction, module: Module) -> HirFunction: ...
-    def run(self, module: Module) -> Module: ...
+    def run_function(self, fn: core.Function, module: core.Module) -> core.Function: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
-
-- constraints:
-  - inherits the `Pass` contract ([§2](#2-pass-base-class)); the default `run` reassembles the `Module`
-    from `run_function` results.
 
 ### 3.3 `PrimFuncPass`
 
-Same shape as `FunctionPass`, but visits `tir.PrimFunction`.
+Same shape as `FunctionPass`, but visits `core.PrimFunction` entries and
+passes HIR entries through.
 
 ```python
-from tilefoundry.ir.tir import PrimFunction
-
 class PrimFuncPass(Pass):
     """Run independently over each TIR PrimFunction."""
 
     @abstractmethod
-    def run_prim_func(self, fn: PrimFunction, module: Module) -> PrimFunction: ...
-    def run(self, module: Module) -> Module: ...
+    def run_prim_func(self, fn: core.PrimFunction, module: core.Module) -> core.PrimFunction: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
-
-- constraints:
-  - inherits the `Pass` contract ([§2](#2-pass-base-class)); same shape as `FunctionPass` over
-    `tir.PrimFunction`.
 
 ## 4. Transform pass idiom
 
 Transform passes use the visitor / mutator base classes from
-[visitor-mutator](./visitor-mutator.md) rather than hand-written
-`isinstance` dispatch.
-
-A transform `PrimFuncPass` wraps a `StmtExprMutator` subclass: `run_prim_func`
-runs the mutator over `fn.body`, returns `fn` unchanged when the mutator
-preserves identity (the returned body is the same object), and otherwise
-returns `replace(fn, body=new_body)`. The inner mutator matches on `Evaluate`
-and dispatches on `type(stmt.callable)`.
-
-The visit-and-rewrite contract — including the `visit_Evaluate`
-entry form for TIR effect Ops — is owned by
+[visitor-mutator](./visitor-mutator.md) rather than hand-written `isinstance`
+dispatch. A transform `PrimFuncPass` wraps a `StmtExprMutator` subclass.
+`run_prim_func` runs the mutator over `fn.body`. It returns `fn` when the returned
+body is the same object. Otherwise it returns `replace(fn, body=new_body)`. The
+visit-and-rewrite contract, including the `visit_Evaluate` entry form for TIR
+effect Ops, is owned by
 [visitor-mutator §7](./visitor-mutator.md#7-visitor-entry-forms-for-evaluate).
 
 ## 5. `PassManager`
 
-A linear scheduler that runs passes in registration order and
-optionally drops per-pass IR dumps when wrapped in a
-`tilefoundry.dump.DumpScope`.
+A linear scheduler that runs passes in registration order.
 
 ```python
 class PassManager:
@@ -158,71 +130,77 @@ class PassManager:
     passes: list[Pass] = field(default_factory=list)
 
     def add(self, p: Pass) -> "PassManager": ...      # register a pass; returns self for chaining
-    def run(self, module: Module) -> Module: ...      # run passes in registration order
+    def run(self, module: core.Module) -> core.Module: ...      # run passes in registration order
 ```
 
 - constraints:
-  - `requires` is an ordering assertion checked before the run, not a topological sort.
+  - `run` first checks `requires`: each name MUST be the `name` of a pass added
+    earlier, otherwise `ValueError`. It is an ordering assertion, not a
+    topological sort.
 
-`PassManager` does not own a dump destination. When the caller
-wraps the run in a `DumpScope` and `DumpFlags.PASS_IR` is enabled,
-each pass writes `before.txt` / `after.txt` under
-`<scope-root>/{NN}_{pass_name}/`. Without an active scope or with
-the flag off, `dump(...)` is a no-op. The before/after representations MUST
-be passed as no-argument producers, so `repr` is evaluated only when
-`PASS_IR` is enabled in an active scope.
+`PassManager` does not own a dump destination. When the caller wraps the run in
+a `tilefoundry.dump.Scope` and `Flags.PASS_IR` is enabled, each pass writes
+`before.txt` / `after.txt` under `<scope-root>/{NN}_{pass_name}/`. Otherwise
+`dump(...)` is a no-op. The before/after representations MUST be passed as
+no-argument producers. Then `repr` is evaluated only when `PASS_IR` is enabled in
+an active scope.
 
 ## 6. Top-level API
 
-Three public verbs operate on `Module` (no bare `HirFunction` /
-`PrimFunction`):
+Two public verbs operate on `core.Module` only:
 
 ```python
-class CompilerOptions:
-    """Carry deterministic compiler configuration.
+class Options:  # compiler.Options; the root re-exports it as CompilerOptions
+    """Gather the options of every stage, one part per stage.
 
     Attributes:
         target: attribute; Constructed compilation Target.
+        passes: attribute; ``passes.Options`` handed to ``passes.default_pipeline``.
+        codegen: attribute; ``codegen.Options`` handed to ``codegen.link_program``.
+        dump: attribute; ``dump.Flags`` that choose what the pipeline dumps.
     """
 
     target: Target
+    passes: passes.Options = passes.Options()
+    codegen: codegen.Options = codegen.Options()
+    dump: dump.Flags = dump.Flags.ALL
 
-    def canonical_text(self) -> str: ...
 
-
-def build(mod: Module, /, *, target: Target | None = None) -> RuntimeModule: ...
-def compile(mod: Module, /, *, target: Target | None = None) -> RuntimeModule: ...
+def build(mod: core.Module, /, *, target: Target | None = None, options: Options | None = None) -> runtime.Module: ...
+def compile(mod: core.Module, /, *, target: Target | None = None, options: Options | None = None) -> runtime.Module: ...
 ```
 
 `build` takes a TIR `Module` whose `Module.entry` is a CPU host entry, then
-codegen → toolchain link → loader, and returns a `RuntimeModule`
+codegen → toolchain link → loader, and returns a `runtime.Module`
 ([runtime](./runtime.md)). It requires the Module to own its Target; an
 explicit Target that disagrees with the declared one is an error.
 
-`compile` runs `default_pipeline` over the Module, then `build`. Finalize and
-scaffold run the same `default_pipeline`. The `jit` convenience and cache contract are owned by
-[runtime §1.6](./runtime.md#16-compilepy).
+`compile` runs `passes.default_pipeline(module, options.passes)` over the
+Module. Then it runs `build`, which hands `options.codegen` to `codegen.link_program`.
+Both steps run inside a `dump.Scope` opened with `options.dump`. That scope only narrows
+the scope already active. The pass list is [§7.2](#72-target-pass-points). The
+`jit` convenience, which also accepts a bare Function, and its cache contract
+are owned by [runtime §1.6](./runtime.md#16-compiler).
 
 ### Dirty-scope retype / verify
 
-`typeinfer` and `verify` are not standalone pipeline stages. The
-parser already runs eager typeinfer ([parser](./parser.md)), so a
-`Module` entering the pipeline has `Expr.type` filled. After each
-pass runs, `PassManager` re-runs the relevant analysis on that
-pass's **dirty scope**:
+`typeinfer` and `verify` are not standalone pipeline stages, and there is no
+`TypeInferPass`. The parser already runs eager typeinfer
+([parser](./parser.md)), so a `Module` entering the pipeline has `Expr.type`
+filled. After each pass, `PassManager` rechecks the pass's **dirty scope**. The
+dirty scope contains every function on the Module's call paths whose object identity
+was not on them before the pass. It also contains every function that reaches one of
+those by calls or launches at any depth, variants included. A reference that does not
+resolve raises.
+Rechecking is per whole function.
 
-- HIR-side: changed `Function`s rerun the existing checks and refresh available
-  `RangeMetadata` over the complete function without rewriting `.type`.
-- TIR-side: changed `PrimFunction`s rerun `verify`, which
-  recursively retriggers `typeinfer` on the embedded Expr fields
-  and refreshes their `.type`.
-- A `ModulePass` whose effect crosses functions (e.g. rewriting an
-  `Evaluate(SymbolRef)` callee) MUST report its changed-function set
-  or conservatively trigger a whole-module fallback.
+- HIR: `verify_function`, then type inference with ranges, which refreshes
+  `RangeMetadata` over the complete function.
+- TIR: `verify_prim_function`, which retriggers `typeinfer` on the embedded Expr
+  fields and refreshes their `.type`.
 
-Consequence: there is no separate `TypeInferPass`, and `verify` is
-not inserted as a public `ModulePass`. Passes own rewrite work; the
-unified retype / verify is scheduled by `PassManager`.
+A rewrite that keeps a function's identity, and changes no function it reaches,
+is therefore not rechecked.
 
 ## 7. Implemented passes
 
@@ -233,52 +211,77 @@ class ConvertHIRToTIR(ModulePass):
     """Replace one selected scheduled HIR entry with verified TIR."""
 
     visitor: ClassVar[type[Lowering]] = Lowering
-    options: CodegenOptions = CodegenOptions()
+    options: passes.Options = passes.Options()
     name: str = "convert-hir-to-tir"
     requires: tuple[str, ...] = ()
+    analyses: tuple[str, ...] = ("memory",)
 
     @classmethod
-    def create(cls, target: Target, options: CodegenOptions) -> ConvertHIRToTIR: ...
-    def run(self, module: Module) -> Module: ...
+    def create(cls, target: Target, options: passes.Options) -> ConvertHIRToTIR: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
 
 - constraints:
   - The pass lowers the device root of the Module it receives, in place, and
-    its retained calls. That function MUST carry the memory analysis
+    its retained calls. The device root is the callee of the `Launch` in
+    `Module.entry` when that entry is a CPU host, otherwise `Module.entry`
+    itself. The root MUST carry the memory analysis
     (`AllocationSummaryMetadata`); otherwise the pass raises `LoweringError`. It
     never checks or analyzes again, and it takes nothing but configuration at
     construction. Generated names come from the `BindingMetadata` on that IR.
   - A Target MAY bind a subclass with `@bind(TargetClass, ConvertHIRToTIR)`;
     finalization obtains the pass through `Target.resolve(ConvertHIRToTIR)`. The
     entry function and every callee are lowered by the same `visitor` class.
-  - What a Call emits, the instruction it issues and the operands that
-    instruction reads and writes, which copies lowering adds for the
-    allocation's accepted aliases, and the mesh a copy or an instruction is
-    issued on, come from `analysis/emission.py`.
-  - Immediately before the statements it lowers for an HIR node, the visitor
-    calls `before(owner, ctx, tag)`, with the node and the tag
-    [analysis §1.2.5](./analysis.md#125-sync) names those statements by: None
-    for a Call's instruction, fill or retained call and for entering a region,
-    `"base"` or `"update"` for an InsertSlice's added copies, and
-    `("entry", slot)` or `("backedge", slot)` for a loop's carry copies. The
-    core visitor emits nothing there; a target visitor MAY emit statements.
+  - `analyses` names the analysis families the pass's visitor reads; a
+    subclass whose visitor reads more names them too. `tilefoundry schedule
+    finalize` runs exactly these on the pass `Target.resolve` gives.
+  - The module-level functions of `passes/transforms/convert_hir_to_tir.py`
+    give whether a Call is a dimension. They give the instruction a Call issues and
+    its operand types. They give the mesh that owns a copy or an instruction. They
+    give the accepted aliases that lowering applies. A target analysis that follows
+    lowering imports the same functions.
+  - The visitor lowers each HIR node in its `visit_<Node>`. `visit_Call` lowers
+    a Call that `lowers_to_dim` accepts as a dimension. For any other Call, it
+    lowers the values that its storage's dimensions read. Then it lowers its
+    operands. Then it dispatches a retained call to `visit_callee`, else to
+    `visit_<HIR op>`, else to `visit_T`. That visit dispatches the selected TIR op
+    to `visit_T_<Name>`, else to `default_visit_T`. `visit_<HIR op>` and the Expr
+    visits share one name space. The visitor MUST NOT define a visit for an HIR op
+    with an Expr class name (for example `ShapeOf`).
+  - The core visitor lowers mesh regions, retained calls, the views
+    `TupleGetItem`, `Slice`, `Reshape` and `Bitcast`. It also lowers a `Reshard`
+    whose result has an accepted VIEW alias, and `Empty`. Any other `Reshard` goes to
+    `visit_T`. An unscheduled `IndexSelect` raises `LoweringError`. Its
+    `default_visit_T` raises `LoweringError` naming the Call, the TIR op and the
+    Target. A node without a visit raises `LoweringError` naming the node
+    and the Target. A target visitor overrides the visits it changes and
+    implements the rest: loops, `InsertSlice`, `Zeros`, `FullLike` and
+    instruction issue.
+  - On entry to the function body, the core visitor first lowers the children
+    that `LivenessMetadata.orders` lists for it, in that order
+    ([analysis §1.2.2](./analysis.md#122-memory)). It does the same for any region's
+    body in `on_region_start`. Statements then follow the events that the analysis
+    planned with. A target visitor
+    that lowers loops enters each loop's body through `on_region_start` inside
+    the loop's builder region.
   - The pass lowers the device root: the callee of the `Launch` in `Module.entry`
     when that entry is a CPU host, otherwise `Module.entry` itself. It returns the
-    Module unchanged under `CodegenOptions(emit="skeleton")` or when the Module
-    has no HIR function. When lowering HIR from a CPU host root, exactly one
-    `Launch` MUST resolve to an HIR function; otherwise `LoweringError` names
-    the host and the number of such launches.
-  - Address placement comes only from `MemoryMetadata`: integer shared-memory
+    Module unchanged under `passes.Options(lower=False)` or when the Module has no
+    HIR function. When lowering HIR from a CPU host root, exactly one `Launch` MUST
+    resolve to an HIR function. Otherwise `LoweringError` names the host and the
+    number of such launches.
+  - Address assignment comes only from `MemoryMetadata`: integer shared-memory
     addresses are byte offsets, and every analyzed offset becomes one concrete
-    buffer view. Multiple offsets bind one view per offset and one tuple of
-    those views outside the outermost enclosing HIR loop; each consuming scope
+    buffer view. Multiple offsets bind one view per offset. They also bind one tuple of
+    those views outside the outermost enclosing HIR loop. Each consuming scope
     binds the selected stage `stages[index]` once. The index is the linear
     iteration ordinal
     from outermost to innermost, modulo the number of buffers, when inner loop
     trip counts are constant. Otherwise selection uses a rank-0 integer register
-    counter modulo the number of buffers. It is initialized to zero before the
-    outermost staged loop and incremented after all uses in each completed
-    innermost staged iteration; all uses in one iteration see the same slot.
+    counter modulo the number of buffers. Lowering initializes the counter to zero
+    before the outermost staged loop. It increments the counter after all uses in
+    each completed innermost staged iteration. All uses in one iteration see the
+    same slot.
     Instruction-generated loops do not enter this index.
     An adopted update window is written at its producer. `InsertSlice` skips
     copying only when the update's alias names that HIR destination, resolved
@@ -287,13 +290,13 @@ class ConvertHIRToTIR(ModulePass):
     entry alias raises `LoweringError`. A accepted semantic alias identifies its
     destination as `BufferAlias.target: SSAValue`. Lowering MUST select the
     flattened target leaf, including nested tuple paths, before binding storage.
-    Lowering MUST execute accepted ties at
-    every storage level: a tied carry reuses its initial storage; otherwise it
+    Lowering MUST apply accepted ties at
+    every storage level. A tied carry reuses its initial storage. An untied carry
     copies the initial into independent phi storage before the loop. An accepted
     yield-to-phi alias binds the producer output to phi storage, including rmem.
-    The backedge needs no copy when the yield has that tie or its tied
-    InsertSlice destination resolves through captures to the phi; otherwise
-    lowering MUST copy yield to phi. A tied InsertSlice returns destination
+    The backedge needs no copy when the yield has that tie. It also needs no copy
+    when its tied InsertSlice destination resolves through captures to the phi.
+    Otherwise lowering MUST copy yield to phi. A tied InsertSlice returns destination
     storage; an untied one MUST copy destination to result before writing the
     update window. An update without an adopted WINDOW alias MUST be copied
     into the result window. Allocation's peak-estimation storage links do not imply
@@ -316,8 +319,8 @@ class ConvertHIRToTIR(ModulePass):
     meshes from the shared valuation visitor/context. Planning stores references
     to those contexts rather than constructing a separate region tree. TIR
     statement builders retain their own emitted scopes and destinations.
-  - Generated region bindings MUST be reserved in lexical pre-order before
-    statement emission, so an outer `scope` index precedes its nested indices.
+  - Lowering MUST reserve generated region bindings in lexical pre-order before
+    statement emission. An outer `scope` index then precedes its nested indices.
     The root region reserves `cta`; all other mesh regions, including zero-only
     regions, reserve `scope` names.
     Every HIR `MeshRegion` becomes one `MeshScope`, with its arguments evaluated
@@ -325,7 +328,7 @@ class ConvertHIRToTIR(ModulePass):
     the current scope, retaining unit axes. An instruction issued on the enclosing
     scope's mesh is emitted directly; another declared mesh opens a nested
     `MeshScope`. Meshes compare after resolving layouts, preserving unit axes.
-    IR and type mesh names are retained; lowering MUST NOT rebuild mesh frames.
+    IR and type mesh names are retained; lowering MUST NOT rebuild meshes.
     Adjacent scopes are not merged. A view is bound in each consuming scope,
     never at its definition; its sharding refers to that scope's mesh.
     Storage declarations follow their HIR definition's scope and position.
@@ -360,30 +363,30 @@ class ConvertHIRToTIR(ModulePass):
     A non-affine access retains a partner ComposedLayout's composition; without
     that composition it raises LoweringError naming the relation. Existing
     refusals, including duplicate output storage, retain their text.
-    Only `gmem` and `smem` have physical address placements. Optional `rmem`
+    Only `gmem` and `smem` have physical address assignments. Optional `rmem`
     IN_PLACE sharing is a live-byte peak estimate: each result retains its own
     typed AllocTensor. Semantic views, forwards, InsertSlice destinations and
     carry ties share register storage. Placed `smem` views MUST state their dtype
-    explicitly at the analyzed byte offset; TensorView does not reinterpret a
+    explicitly at the analyzed byte offset. TensorView does not reinterpret a
     typed pointer's dtype. Loop coordinates in those relations MUST bind to their
     own induction values in the visit context.
     Shared register storage is declared at the outermost definition among its
     users, retaining the HIR tensor type and declared mesh.
-    Staged storage retains its placement outside the outermost HIR loop.
+    Staged storage retains its declaration site outside the outermost HIR loop.
     Each return-type leaf becomes a new external output parameter with that
     leaf's type; `umat` becomes `gmem`, retaining its layout. A non-tensor leaf
     raises `LoweringError` naming its position and type. Outputs use the analyzed
     storage without a producer-kind whitelist or a structural HIR storage trace.
     Repeated output storage roots and leaves without a proved address raise
     `LoweringError`. Retained-call arguments and destinations MUST be Tensor or
-    TensorView objects over the caller's analyzed storage, except that a returned
-    call result uses the caller's output parameter. Along a return address chain,
-    objects produced by writes and their VIEW/FORWARD results MUST be views of
-    that return leaf's output parameter. Input objects and read-only views taken
+    TensorView objects over the caller's analyzed storage. The exception is a returned
+    call result. It uses the caller's output parameter. Along a return address chain,
+    the objects that writes produce MUST be views of that return leaf's output
+    parameter. Their VIEW/FORWARD results MUST be views of it too. Input objects and read-only views taken
     directly from them MUST retain the input parameter. A read-only return emits
     no write or copy; overlap between input and output remains the caller's job.
-    If a callee writes into a formal but the caller cannot place its result on
-    that actual's storage, lowering MUST retain the `cannot be placed on its output`
+    Consider a callee that writes into a formal. If the caller cannot place its
+    result on that actual's storage, lowering MUST retain the `cannot be placed on its output`
     refusal.
     Each external output's address is the caller's responsibility; host entry,
     automatic runtime outputs and the codegen signature add no alias contract.
@@ -400,23 +403,32 @@ class ConvertHIRToTIR(ModulePass):
     pass never emits a partial `PrimFunction` or silently preserves HIR.
 
 Scheduled lowering MUST retain loops and produce one `PrimFunction` per reached
-definition, preserving shared child definitions. Tensor parameters retain their
+definition, preserving shared child definitions. Each lowered function's
+parameters are its inputs, its scratch, then its outputs. Lowering
+decides the scratch list (`scratch_buffers`) from memory analysis before emission.
+The list has one `gmem` buffer for each allocation root that the function owns.
+The root is neither an input nor an output nor an alias. Then, for each call site, it
+has the parameters that the call forwards to its callee's scratch. Two calls of one
+definition forward separate buffers.
+Emission only reads this list and MUST NOT append scratch. Lowering MUST NOT
+rewrite a host function after it lowers the device functions. Tensor parameters retain their
 HIR types, and output parameters follow the return-leaf rule above, including
 `ShardLayout`. Default and explicit compact row-major layouts denote the same
 physical layout. A returned retained call MUST receive the caller's output
-parameter directly when it satisfies the same placement rule as `Empty`.
+parameter directly when it satisfies the same address rule as `Empty`.
 Call boundaries MAY create matching views of
 existing buffers, but MUST NOT insert copies, scheduling, or storage transfers.
 The original destination remains the call's result after passing its view.
 
 A callee output MAY be in on-chip memory. An smem return MUST copy into the smem
 output buffer supplied by its caller. Other callee returns not bound to that
-output buffer MUST fail with `LoweringError` naming the callee and call path and
-requiring an explicit HIR `tf.schedule` copy. Lowering MUST NOT repair such an
+output buffer MUST fail with `LoweringError`. The error names the callee and call path.
+It requires an explicit HIR `tf.schedule` copy. Lowering MUST NOT repair such an
 input or schedule logical HIR automatically. Existing root output copying is
 unchanged. Codegen does not support these retained TIR calls and MUST refuse them
 with `no codegen handler for Op <type>` when emission reaches one.
 
+### 7.2 Target pass points
 
 The target pass registry in `passes/pass_manager.py` exposes these fixed points:
 
@@ -427,24 +439,30 @@ class PassPoint(Enum):
     BEFORE_CODEGEN = "before_codegen"
 
 
+registry: Registry  # keyed by (target class, PassPoint, pass class)
+
+
 def register_pass(
     target: type[Target], point: PassPoint
 ) -> Callable[[type[ModulePass]], type[ModulePass]]: ...
 
 
-def target_passes(module: Module, point: PassPoint) -> list[ModulePass]: ...
+def for_target(module: core.Module, point: PassPoint) -> list[ModulePass]: ...
 ```
 
 - constraints:
-  - `target_passes` MUST collect PrimFunction targets from each function and
-    HIR targets from the corresponding `list_call_paths` frame. A frame with
-    no Target MUST contribute no target. It MUST order
+  - `passes.for_target` MUST collect PrimFunction targets from each function and
+    HIR targets from the corresponding `collect_functions` context. A context
+    with no Target MUST contribute no target. It MUST order
     targets by registered name and preserve registration order within a target.
-  - A pass class MUST be registered at most once per point; a duplicate MUST
+  - A pass class MUST be registered at most once per point. A duplicate MUST
     raise `ValueError` naming the Target and pass.
-  - Finalize, compile and scaffold MUST run the same pass list: `BEFORE_LOWER`
-    target passes, `InsertHostEntryPass`, `ConvertHIRToTIR`, `AFTER_LOWER` target
-    passes, `BEFORE_CODEGEN` target passes. Scaffold passes `CodegenOptions(emit="skeleton")`.
+  - Finalize, compile and scaffold MUST run the same pass list
+    (`passes.default_pipeline`). The list is, in order: `BEFORE_LOWER` target passes,
+    `InsertHostEntryPass`, `ConvertHIRToTIR`, `AFTER_LOWER` target passes,
+    `BEFORE_CODEGEN` target passes. Scaffold passes
+    `passes.Options(lower=False)` here and `codegen.Options(emit="skeleton")` to
+    `link_program`.
 
 ### 7.3 `InsertHostEntryPass`
 
@@ -454,8 +472,8 @@ class InsertHostEntryPass(ModulePass):
     requires: tuple[str, ...] = ()
 
     @classmethod
-    def create(cls, target: Target, options: CodegenOptions) -> InsertHostEntryPass: ...
-    def run(self, module: Module) -> Module: ...
+    def create(cls, target: Target, options: passes.Options) -> InsertHostEntryPass: ...
+    def run(self, module: core.Module) -> core.Module: ...
 ```
 
 Core defines the pass with `create(target, options)`; its default `run` returns
@@ -470,6 +488,10 @@ entry is rejected by compile.
   - An existing CPU entry MUST pass through unchanged.
   - A synthesized `Launch` MUST state the analyzed shared-memory peak as
     `dynamic_smem`, and 0 when the Module carries no memory analysis.
+  - A synthesized entry declares the parameters [§7.1](#71-converthirtotir)
+    gives the launched function, with no scratch without memory analysis, and
+    its `Launch` forwards all of them. Their names avoid each other.
+    `output_count` counts the destinations only.
   - Normalization MUST preserve each authored function's Target.
   - A synthesized `Launch` MUST carry its settled geometry so downstream
     codegen reads it without deriving it again.

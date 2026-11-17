@@ -17,63 +17,58 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
-from tilefoundry.codegen.linkable_function import LinkableFunction
-from tilefoundry.codegen.linkable_module import LinkableModule
-from tilefoundry.codegen.signature import CallableSignature
-from tilefoundry.ir.core.module import Module, ModuleFunction
-from tilefoundry.ir.hir.function import Function
-from tilefoundry.ir.module_utils import list_call_paths
-from tilefoundry.ir.types.utils import static_dim_value
-from tilefoundry.ir.visitor import ExprVisitor
-from tilefoundry.target.base import UnsupportedCapabilityError, bind, target_summary
-from tilefoundry_nvidia.cuda import CudaTarget
-from tilefoundry_nvidia.cuda.codegen.abi import (
-    PROGRAM_META,
-    PROGRAM_META_CTYPE,
+from tilefoundry import codegen, target
+from tilefoundry.interfaces import valuation
+from tilefoundry.ir import core, expr
+from tilefoundry_nvidia.cuda import target as cuda_target
+
+from .abi import (
+    PLACEMENT,
+    PLACEMENT_CTYPE,
     check_parameter_names,
     kernel_arguments,
     kernel_signature,
 )
-from tilefoundry_nvidia.cuda.codegen.context import CudaCodegenContext, topology_scope_str
-from tilefoundry_nvidia.cuda.codegen.hir.function import device_functions
-from tilefoundry_nvidia.cuda.codegen.templates import render
+from .context import Context, topology_enumerator
+from .hir import device_functions
+from .templates import render
 
 Geometry = tuple[tuple[object, object, object], tuple[object, object, object]]
 
-_DEFAULT_DYNAMIC_SMEM = 48 * 1024
+DEFAULT_DYNAMIC_SMEM = 48 * 1024
 
 
-def reject_omitted_child_weights(module: Module) -> None:
+def reject_omitted_child_weights(module: core.Module) -> None:
     """Reject device calls that depend on implicit child-owner weight injection."""
-    frames = list_call_paths(module)
-    selectors = {id(frame.function): path for path, frame in frames.items()}
+    contexts = valuation.collect_functions(module)
+    selectors = {id(ctx.function): ref.qualified_name for ref, ctx in contexts.items()}
 
-    class Check(ExprVisitor[None]):
-        def default_visit_leaf(self, expr, operands, frame):
+    class Check(core.ExprVisitor[None]):
+        def default_visit_leaf(self, node, operands, ctx):
             return None
 
-        def visit_Call(self, call, frame):
-            self.visit_operands(call, frame)
-            inner = frame._callee_context(call) if frame is not None else None
-            if inner is None or isinstance(call.target, Function):
+        def visit_Call(self, call, ctx):
+            self.visit_operands(call, ctx)
+            inner = ctx.callee_context(call) if ctx is not None else None
+            if inner is None or call.target.name is not None:
                 return
             callee = inner.function
             weights = [param.name for param in callee.params if param.is_const]
             if weights:
                 raise ValueError(
-                    f"CUDA skeleton: {selectors[id(frame.function)]} calls "
+                    f"CUDA skeleton: {selectors[id(ctx.function)]} calls "
                     f"{selectors[id(callee)]} with omitted weights {weights}; "
                     "declare the weights as parameters or call from orchestration"
                 )
 
-    for frame in frames.values():
-        if isinstance(frame.function, Function):
-            for function in (frame.function, *frame.function.variants):
+    for ctx in contexts.values():
+        if isinstance(ctx.function, core.Function):
+            for function in (ctx.function, *ctx.function.variants):
                 if function.body is not None:
-                    Check().visit(function.body, frame)
+                    Check().visit(function.body, ctx)
 
 
-def _emit_function(fn: ModuleFunction, ctx: CudaCodegenContext) -> LinkableFunction:
+def emit_function(fn: core.ModuleFunction, ctx: Context) -> codegen.LinkableFunction:
     """*fn* in both of its positions, written from the one convention it is called by.
 
     A caller can name the launcher and nothing else, so that is what the
@@ -81,46 +76,46 @@ def _emit_function(fn: ModuleFunction, ctx: CudaCodegenContext) -> LinkableFunct
     """
     launcher = ctx.signature_of(fn)
     kernel = kernel_signature(launcher, ctx.codegen_context.symbols.by_function[id(fn)].symbol)
-    return LinkableFunction(
+    return codegen.LinkableFunction(
         name=fn.name,
         declaration=f'extern "C" const char* {launcher.name}({ctx.parameters(launcher, exported=True)});',
-        definition=ctx.capture(lambda scope: _define(fn, launcher, kernel, scope)),
+        definition=ctx.capture(lambda scope: define(fn, launcher, kernel, scope)),
     )
 
 
-def _define(
-    fn: ModuleFunction,
-    launcher: CallableSignature,
-    kernel: CallableSignature,
-    ctx: CudaCodegenContext,
+def define(
+    fn: core.ModuleFunction,
+    launcher: codegen.CallableSignature,
+    kernel: codegen.CallableSignature,
+    ctx: Context,
 ) -> None:
     """The kernel and the launcher that launches it, in that order."""
-    _define_kernel(fn, kernel, ctx)
+    define_kernel(fn, kernel, ctx)
     ctx.blank()
-    _define_launcher(launcher, kernel, ctx)
+    define_launcher(launcher, kernel, ctx)
 
 
-def _define_kernel(fn: ModuleFunction, kernel: CallableSignature, ctx: CudaCodegenContext) -> None:
+def define_kernel(fn: core.ModuleFunction, kernel: codegen.CallableSignature, ctx: Context) -> None:
     """The ``__global__``: what it was told, then what it was written to do."""
     ctx.reset_barrier_ids()
     ctx.emit(f"__global__ void {kernel.name}({ctx.parameters(kernel)}) {{")
     ctx.indent()
-    ctx.declare_smem_base(lambda scope: _write_kernel_body(fn, kernel, scope))
+    ctx.declare_smem_base(lambda scope: write_kernel_body(fn, kernel, scope))
     ctx.dedent()
     ctx.emit("}")
 
 
-def _write_kernel_body(
-    fn: ModuleFunction, kernel: CallableSignature, ctx: CudaCodegenContext
+def write_kernel_body(
+    fn: core.ModuleFunction, kernel: codegen.CallableSignature, ctx: Context
 ) -> None:
     """What the kernel was told, then what it was written to do."""
     if kernel.leading:
-        ctx.emit(f"tilefoundry::program_meta({PROGRAM_META.name});")
+        ctx.emit(f"tilefoundry::placement({PLACEMENT.name});")
     ctx.emit_node(fn)
 
 
-def _define_launcher(
-    launcher: CallableSignature, kernel: CallableSignature, ctx: CudaCodegenContext
+def define_launcher(
+    launcher: codegen.CallableSignature, kernel: codegen.CallableSignature, ctx: Context
 ) -> None:
     """The ``extern "C"`` entry: the geometry it was handed, spent on one launch.
 
@@ -131,11 +126,11 @@ def _define_launcher(
     """
     ctx.emit(f'extern "C" const char* {launcher.name}({ctx.parameters(launcher, exported=True)}) {{')
     ctx.indent()
-    _tell_the_block(launcher, ctx)
+    tell_the_block(launcher, ctx)
     grid_x, block_x, smem = (signature.name for signature in launcher.trailing)
     ctx.emit(f"dim3 grid({grid_x}, 1, 1);")
     ctx.emit(f"dim3 block({block_x}, 1, 1);")
-    ctx.emit(f"if ({smem} > {_DEFAULT_DYNAMIC_SMEM}) {{")
+    ctx.emit(f"if ({smem} > {DEFAULT_DYNAMIC_SMEM}) {{")
     ctx.indent()
     ctx.emit(
         f"cudaError_t raised = cudaFuncSetAttribute({kernel.name}, "
@@ -151,29 +146,29 @@ def _define_launcher(
     ctx.emit("}")
 
 
-def _tell_the_block(launcher: CallableSignature, ctx: CudaCodegenContext) -> None:
+def tell_the_block(launcher: codegen.CallableSignature, ctx: Context) -> None:
     """Gather the ids the launcher was told into the block the kernel takes.
 
-    Which levels these are is the signature's answer, so the launcher states no
-    level of its own: one line per id the convention put in front.
+    Which topologies these are is the signature's answer, so the launcher states no
+    topology of its own: one line per id the convention put in front.
     """
     if not launcher.leading:
         return
-    ctx.emit(f"{PROGRAM_META_CTYPE} {PROGRAM_META.name}{{}};")
+    ctx.emit(f"{PLACEMENT_CTYPE} {PLACEMENT.name}{{}};")
     for signature in launcher.leading:
-        scope = topology_scope_str(signature.topology_level)
+        enumerator = topology_enumerator(signature.topology)
         ctx.emit(
-            f"{PROGRAM_META.name}.program_id[int({scope})] = static_cast<int>({signature.name});"
+            f"{PLACEMENT.name}.unit_id[int({enumerator})] = static_cast<int>({signature.name});"
         )
 
 
-def _one_geometry(kernels: tuple[ModuleFunction, ...], ctx: CudaCodegenContext) -> Geometry:
+def one_geometry(kernels: tuple[core.ModuleFunction, ...], ctx: Context) -> Geometry:
     """The geometry this unit runs at, which every kernel in it states the same.
 
-    A unit specializes ``program_dim`` once, so two kernels launched at
-    different geometries cannot share one: they are two units.
+    A translation unit specializes ``topology_size`` once, so two kernels launched
+    at different geometries cannot share one: they are two translation units.
     """
-    by_kernel = {fn.name: _launched_at(fn, ctx) for fn in kernels}
+    by_kernel = {fn.name: launched_at(fn, ctx) for fn in kernels}
     distinct = set(by_kernel.values())
     if len(distinct) > 1:
         raise ValueError(
@@ -183,7 +178,7 @@ def _one_geometry(kernels: tuple[ModuleFunction, ...], ctx: CudaCodegenContext) 
     return distinct.pop()
 
 
-def _launched_at(fn: ModuleFunction, ctx: CudaCodegenContext) -> Geometry:
+def launched_at(fn: core.ModuleFunction, ctx: Context) -> Geometry:
     """The geometry *fn*'s call states, which is the only thing that states one."""
     geometry = ctx.launches.get(id(fn))
     if geometry is None:
@@ -194,28 +189,28 @@ def _launched_at(fn: ModuleFunction, ctx: CudaCodegenContext) -> Geometry:
     return geometry
 
 
-def _program_dims(geometry: Geometry) -> list[dict[str, str]]:
-    """One instance count per level: what ``program_dim`` states for this unit.
+def topology_sizes(geometry: Geometry) -> list[dict[str, str]]:
+    """One unit count per topology: what ``topology_size`` states for this translation unit.
 
-    ``program_shape`` is derived from these, so a unit specializes the counts
+    ``topology_shape`` is derived from these, so a translation unit specializes the counts
     and nothing else. A launch-provided grid has no count here; the runtime
     states that one when it is asked.
     """
     grid, block = geometry
     dims = []
-    static_grid = tuple(static_dim_value(value) for value in grid)
+    static_grid = tuple(expr.static_dim_value(value) for value in grid)
     if all(value is not None for value in static_grid):
-        dims.append({"scope": topology_scope_str("cta"), "count": str(math.prod(static_grid))})
+        dims.append({"topology": topology_enumerator("cta"), "count": str(math.prod(static_grid))})
     elif static_grid[1:] != (1, 1):
         raise ValueError("codegen: only grid.x may be a host-computed dynamic expression")
-    static_block = tuple(static_dim_value(value) for value in block)
+    static_block = tuple(expr.static_dim_value(value) for value in block)
     if any(value is None for value in static_block):
         raise ValueError("codegen: thread topology extents must be compile-time constants")
-    dims.append({"scope": topology_scope_str("thread"), "count": str(math.prod(static_block))})
+    dims.append({"topology": topology_enumerator("thread"), "count": str(math.prod(static_block))})
     return dims
 
 
-def _cutlass_include() -> Path:
+def cutlass_include() -> Path:
     configured = os.environ.get("TILEFOUNDRY_CUTLASS_INCLUDE")
     if configured is not None:
         path = Path(configured).resolve()
@@ -234,56 +229,62 @@ def _cutlass_include() -> Path:
     )
 
 
-@bind(CudaTarget, LinkableModule)
+@target.bind(cuda_target.Target, codegen.LinkableModule)
 @dataclass(frozen=True, kw_only=True)
-class CudaLinkableModule(LinkableModule):
-    """A device translation unit and the architecture used to compile it."""
+class CudaLinkableModule(codegen.LinkableModule):
+    """A device translation unit and the nvcc architecture options that compile it."""
 
-    arch: str
+    gpu_architecture: str
+    gpu_code: tuple[str, ...]
 
     emits = frozenset({"full", "skeleton"})
 
     @classmethod
-    def create(cls, target, module, functions, ctx):
+    def create(cls, tgt, module, functions, ctx):
         """Emit the device translation unit using target-owned state."""
         if ctx.codegen_context is None:
             raise ValueError("CUDA module emission requires a CodegenContext")
         emit = ctx.codegen_context.options.emit
         if emit not in cls.emits:
-            raise UnsupportedCapabilityError(
-                f"{target_summary(target)}: code generator does not support emit={emit!r}"
+            raise target.UnsupportedCapabilityError(
+                f"{target.summary(tgt)}: code generator does not support emit={emit!r}"
             )
         for symbol in ctx.codegen_context.symbols.by_function.values():
-            if symbol.target == target:
+            if symbol.target == tgt:
                 check_parameter_names(symbol.export_name, symbol.callable.params)
-        if ctx.codegen_context.options.emit == "skeleton" and target.device_count is not None:
-            raise UnsupportedCapabilityError(
-                f"{target_summary(target)}: skeleton emission supports only single-device CUDA "
+        if ctx.codegen_context.options.emit == "skeleton" and tgt.device_count is not None:
+            raise target.UnsupportedCapabilityError(
+                f"{target.summary(tgt)}: skeleton emission supports only single-device CUDA "
                 "targets without device_count"
             )
         if emit == "skeleton":
             reject_omitted_child_weights(module)
-        kernels = tuple(fn for fn in functions if ctx.codegen_context.targets[id(fn)] == target)
+        kernels = tuple(fn for fn in functions if ctx.codegen_context.targets[id(fn)] == tgt)
         if not kernels:
             raise ValueError(f"emit_cuda_module: module {module.name!r} has no CUDA device kernels")
         functions = (
             *device_functions(kernels, ctx),
-            *(_emit_function(fn, ctx) for fn in kernels),
+            *(emit_function(fn, ctx) for fn in kernels),
         )
-        geometry = _one_geometry(kernels, ctx)
+        geometry = one_geometry(kernels, ctx)
         preamble = render(
             "cuda_preamble.cu.j2",
-            program_topology=topology_scope_str(
+            program_topology=topology_enumerator(
                 ctx.codegen_context.topology_domains[id(kernels[0])].topologies[0].name
                 if ctx.codegen_context.topology_domains[id(kernels[0])].topologies
                 else "cta"
             ),
-            program_dims=_program_dims(geometry),
-            dynamic_cta=static_dim_value(geometry[0][0]) is None,
+            topology_sizes=topology_sizes(geometry),
+            dynamic_cta=expr.static_dim_value(geometry[0][0]) is None,
             grid_barrier_state=ctx.needs_grid_barrier_state,
         )
         return cls(
-            target="cuda", language="cu", preamble=preamble, functions=functions, arch=target.arch
+            target="cuda",
+            language="cu",
+            preamble=preamble,
+            functions=functions,
+            gpu_architecture=tgt.architecture.gpu_architecture,
+            gpu_code=tgt.architecture.gpu_code,
         )
 
     def link(self, project: "CMakeProject") -> None:
@@ -294,13 +295,17 @@ class CudaLinkableModule(LinkableModule):
         source = f"device_{index}.cu"
         project.add_source(source, self.source)
         project.enable_language("CUDA")
-        project.include(files(__package__).joinpath("include"), _cutlass_include())
+        project.include(files(__package__).joinpath("include"), cutlass_include())
         project.append(
             "set_target_properties(${PROJECT_NAME} PROPERTIES\n"
-            f'  CUDA_ARCHITECTURES "{self.arch.removeprefix("sm_")}"\n'
+            "  CUDA_ARCHITECTURES OFF\n"
             "  CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_EXTENSIONS OFF)\n"
             f"set_source_files_properties({source} PROPERTIES\n"
             "  # Device headers need C++20; older CMake rejects the CUDA20 dialect.\n"
             "  # A per-source option follows the standard flag; nvcc uses the last -std.\n"
-            '  COMPILE_OPTIONS "-std=c++20;-Wno-deprecated-gpu-targets")\n'
+            '  COMPILE_OPTIONS "-std=c++20;-Wno-deprecated-gpu-targets;'
+            f'--gpu-architecture={self.gpu_architecture};--gpu-code={",".join(self.gpu_code)}")\n'
         )
+
+
+__all__ = ["CudaLinkableModule"]

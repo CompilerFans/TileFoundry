@@ -1,6 +1,7 @@
 """Sparse decode with one natural-order key tile shared by QK and PV.
 
-The loader's row loop carries both shared tiles. WGMMA's factored operands
+The loader's row loop carries both shared tiles, and its first thread copies
+each row into them. WGMMA's factored operands
 retain row-major logical numbering: P is copied directly to the RS fragment,
 and Q, K, V and the mask keep natural head and key numbering.
 The register copy into the RS fragment requires redistribution; this fixture
@@ -8,7 +9,7 @@ checks TIR and evaluation, not the missing cross-thread shuffle codegen.
 """
 
 from tilefoundry.dsl import *
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry_nvidia import cuda
 
 NEG_INF = float("-inf")
 
@@ -23,7 +24,7 @@ V_GROUPED = ComposedLayout(
 
 @module(
     entry="gemm",
-    target=CudaTarget("nvidia.h200_sxm"),
+    target=cuda.Target("nvidia.h200_sxm"),
     topologies=(Topology("cta", 1), Topology("thread", 256)),
 )
 class SparseDecode:
@@ -44,7 +45,7 @@ class SparseDecode:
                     ks = tf.zeros(Tensor[(64, 64), "bf16", NATURAL, "smem"])
                     for r in range(64):
                         row_index = idx[r : r + 1]
-                        with th[0, :32] as _carry:
+                        with th[0, :1] as _carry:
                             qs_dst = tf.empty(
                                 Tensor[
                                     (1, 64), "bf16",
@@ -110,9 +111,17 @@ class SparseDecode:
                     live = tf.bitcast(live, Layout(((8, 8),), ((8, 1),)))
                     live = tf.reshape(live, (1, 64))
                     s = tf.where(live, s, NEG_INF)
-                    peak = tf.reduce(s, axes=(1,), keepdim=True, kind=ReduceKind.MAX)
+                    peak = tf.reshard(
+                        tf.reduce(s, axes=(1,), keepdim=True, kind=ReduceKind.MAX),
+                        (4 @ m.warp, 2, 8 @ m.lane8, 1),
+                        "rmem",
+                    )
                     p = tf.exp(s - peak)
-                    denom = tf.reduce(p, axes=(1,), keepdim=True, kind=ReduceKind.SUM)
+                    denom = tf.reshard(
+                        tf.reduce(p, axes=(1,), keepdim=True, kind=ReduceKind.SUM),
+                        (4 @ m.warp, 2, 8 @ m.lane8, 1),
+                        "rmem",
+                    )
                     p = tf.cast(p / denom, "bf16")
                     pr_dst = tf.empty(
                         Tensor[

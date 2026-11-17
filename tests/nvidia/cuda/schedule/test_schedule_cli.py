@@ -13,8 +13,8 @@ import torch
 
 from tests.core._corpus import Case, Problems, case, reload
 from tests.nvidia.cuda.schedule._plain import SiteCounts, check_plain_report
-from tilefoundry.cli import main as cli_main
-from tilefoundry.ir.tir import PrimFunction
+from tilefoundry import cli
+from tilefoundry.ir import core
 
 
 @dataclass(frozen=True)
@@ -194,7 +194,7 @@ class FinalizedRows(ScheduleCliCase):
         out, captured = state
         assert captured == ("", "")
         lowered = reload(out.read_text(), "RowCopy").entry_function()
-        assert isinstance(lowered, PrimFunction)
+        assert isinstance(lowered, core.PrimFunction)
         assert lowered.params[-1].type.shape == (128,)
 
 
@@ -222,7 +222,9 @@ class ReshardLocations(ScheduleCliCase):
             assert memory["operands"][1]["write"] == byte_count
         assert rows["20"]["buffer_bytes"] == 112
         assert rows["20"]["offsets"]
-        for label in ("14", "15", "16", "17", "18"):
+        moved = rows["14"]["traffic"]["storage"]["rmem"]["logical"]
+        assert moved == {"read": 32, "write": 32}, "the registers change threads"
+        for label in ("15", "16", "17", "18"):
             memory = rows[label]
             assert memory["buffer_bytes"] is None
             assert memory["offsets"] == []
@@ -246,7 +248,7 @@ class CrossingAxesRefusal(ScheduleCliCase):
     def guard(self, state, problems):
         out, captured = state
         assert captured.out == ""
-        assert "layout positions (2, 8, 2, 4, 2, 4, 8) cross logical axes of (64, 128)" in captured.err
+        assert "layout modes (2, 8, 2, 4, 2, 4, 8) cross logical axes of (64, 128)" in captured.err
         assert "layout_crossing_axes.py:13:" in captured.err
         assert not out.exists()
 
@@ -549,7 +551,7 @@ FIXTURES = (
 def test_candidates_nk_layout(tmp_path, capsys):
     variant = Path(__file__).parents[1] / "fixtures/schedule/variants/gemm_relu_gemm_untiled_nk.py"
     out = tmp_path / "gemm_relu_gemm_untiled.json"
-    assert cli_main(["schedule", "candidates", str(variant), str(out), "--json"]) == 0
+    assert cli.main(["schedule", "candidates", str(variant), str(out), "--json"]) == 0
     case = PlainCandidates(source=str(variant), sites=SiteCounts(2, 0, detailed=True))
     problems = Problems(case)
     problems.run("guard", case.guard, (out, capsys.readouterr()), problems)
@@ -566,7 +568,7 @@ def test_cli_case(case: ScheduleCliCase, tmp_path, capsys):
         out = tmp_path / "out"
         argv = [arg.format(out=out, tmp=tmp_path) for arg in case.argv]
         try:
-            code = cli_main(argv)
+            code = cli.main(argv)
         except SystemExit as error:
             code = error.code
         captured = capsys.readouterr()

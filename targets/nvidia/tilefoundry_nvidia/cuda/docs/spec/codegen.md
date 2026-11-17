@@ -5,16 +5,16 @@ products, signatures and linking. This spec owns the CUDA implementations.
 
 ## 1. Emission and launch boundary
 
-`CudaTarget` binds `EmitContext` to `CudaCodegenContext` and `LinkableModule`
+`cuda.Target` binds `EmitContext` to `codegen.Context` and `LinkableModule`
 to `CudaLinkableModule`. Both full and skeleton emission are supported;
 skeleton emission rejects targets with `device_count`, because its editable
 body does not implement multi-device execution. Skeletons retain signatures,
 parameter views, specialization dispatch and launchers, replacing statements
 with `// TODO: <fn>`.
 
-The device unit owns kernels and C-ABI launchers. A launcher asked for more
-than 48 KiB of dynamic shared memory MUST first raise its kernel's
-`cudaFuncAttributeMaxDynamicSharedMemorySize` to that size. A launcher reads
+The device unit owns kernels and C-ABI launchers. A launcher MUST first raise the
+kernel's `cudaFuncAttributeMaxDynamicSharedMemorySize` to the requested size.
+This applies when it asks for more than 48 KiB of dynamic shared memory. A launcher reads
 launch status immediately and returns the CUDA error text or null, including
 when the device refuses the raised limit. Host entries raise on an error; no
 exception crosses the C ABI and a refused launch never returns as though the
@@ -22,14 +22,15 @@ kernel ran. A host unit MUST NOT reference CUDA or CuTe
 types.
 
 CUDA registers the host writer for shared `Launch` at
-`(CpuTarget, Role.EMIT, Launch)`. It selects CUDA's CALLEE and CALLER writers
+`(cuda.Target, Role.LAUNCH, Launch)`; the CPU host entry reaches it through
+the callee's Target. It selects CUDA's CALLEE and CALLER writers
 through the registry using the host's local names. `MeshScope` statement
 emission and `MeshCoord` scalar emission use the same per-target registry.
 
 ## 2. Context and value emission
 
 ```python
-class CudaCodegenContext(EmitContext):
+class Context(EmitContext):
     """A compile writing CUDA: the shared context plus what only CUDA states."""
 
     launches: Mapping[int, Geometry]
@@ -38,7 +39,7 @@ class CudaCodegenContext(EmitContext):
     def bind_extents(self, params) -> None: ...
     def reset_barrier_ids(self) -> None: ...
     def alloc_barrier_id(self) -> int: ...
-    def declare_smem_base(self, write: Callable[[CudaCodegenContext], None]) -> None: ...
+    def declare_smem_base(self, write: Callable[[Context], None]) -> None: ...
     def smem_base(self) -> str: ...
     def dtype_to_cpp(self, dtype_name: str) -> str: ...
 ```
@@ -53,6 +54,14 @@ class CudaCodegenContext(EmitContext):
     offsets before conversion to CuTe shared-memory pointers.
   - Handlers obtain target type spellings and hardware counters through the
     context rather than rediscovering them from IR.
+  - A kernel parameter is wrapped as one flat mode over its envelope, numbered
+    in memory order. A parameter with a static shape and a plain `Layout`
+    reaches `Copy`, the unindexed `CopyAsync` and `CopyAsyncBulk` through that
+    layout. `Copy` and the unindexed `CopyAsync` pair two operands of one shape
+    by coordinate. `CopyAsyncBulk` does so only on its element path, as the
+    bulk instruction copies bytes in memory order. `Dot` pairs its operands by
+    register index, which for a parameter is memory order, and takes the flat
+    wrap.
 
 Every `LetStmt` binding a `Tuple` declares one C++ variable:
 `cute::array<decltype(e0), N>` when the elements share one type, otherwise
@@ -63,17 +72,16 @@ while owning register tensors are copied.
 
 CUDA emits `CopyAsyncBulk` and `LdMatrix` as the uniform runtime calls
 `tilefoundry::ops::copy_async_bulk(...)` and
-`tilefoundry::ops::ldmatrix(...)`. `CopyAsyncTensor` is nevertheless a public
-TIR declaration, but CUDA emission MUST fail explicitly until the host can
-construct and pass encoded tensor maps; it MUST NOT substitute a bulk or
-thread-issued copy. `CopyReduceAsyncTensor` has the same explicit unsupported
-boundary; it MUST NOT substitute a copy that drops the reduction. `StMatrix` likewise MUST fail explicitly until stmatrix
-runtime support exists.
+`tilefoundry::ops::ldmatrix(...)`. `CopyAsyncTensor` is a public TIR declaration. CUDA emission MUST fail explicitly until the host can
+construct and pass encoded tensor maps. It MUST NOT substitute a bulk copy or a
+copy that each thread executes for itself. `CopyReduceAsyncTensor` has the same boundary and MUST NOT
+substitute a copy that drops the reduction. `StMatrix` MUST fail explicitly
+until stmatrix runtime support exists.
 
 ## 3. Runtime-owned op dispatch
 
 Codegen emits one uniform runtime call, passing operand `ShardLayout`s and
-static participant geometry as template parameters. The runtime selects a
+static unit geometry as template parameters. The runtime selects a
 layout-compatible implementation at compile time. Codegen MUST NOT select a
 tier or attach tier selection to an op. See
 [runtime §2.6](./runtime.md#26-cudaops).
@@ -81,11 +89,16 @@ tier or attach tier selection to an op. See
 ## 4. Linking
 
 `CudaLinkableModule.link` adds `device_<index>.cu`, enables the CUDA language,
-and owns architecture selection, compiler flags and packaged runtime includes.
+and owns compiler flags and packaged runtime includes.
 Runtime headers are resolved with `importlib.resources` and included directly;
 there is no umbrella header or target-selection macro.
 
 - constraints:
+  - Each CUDA source MUST compile with `--gpu-architecture` and `--gpu-code`.
+    It MUST set them to the `gpu_architecture` and `gpu_code` of its target
+    architecture ([target §4.1](./target.md#41-cudaarchitecture)). It MUST use
+    per-source options with `CUDA_ARCHITECTURES OFF`. Then no unit's options
+    reach another unit in the same project.
   - Device headers require C++20. Set per-source `-std=c++20` instead of
     `CUDA_STANDARD 20`: older CMake versions reject that dialect and nvcc uses
     the last `-std` option.
@@ -99,8 +112,9 @@ there is no umbrella header or target-selection macro.
 ## 5. HIR skeletons
 
 Skeleton emission MUST reject an HIR device call into a direct child's function
-with implicit ConstTensor arguments, naming caller, callee and omitted weights
-and requesting explicit weight parameters or orchestration calls.
+with implicit ConstTensor arguments. The error MUST name the caller, the callee
+and the omitted weights. It MUST request explicit weight parameters or
+orchestration calls.
 
 `tilefoundry_nvidia/cuda/codegen/hir/function.py` owns HIR skeleton emission. An HIR function
 enters codegen only as the callee a `Launch` names; Python wraps any other

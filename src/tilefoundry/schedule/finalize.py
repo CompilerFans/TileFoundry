@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from tilefoundry.analysis import AnalysisResult
-from tilefoundry.compile import default_pipeline
-from tilefoundry.ir.core.module import Module
+from tilefoundry import analysis, passes
+from tilefoundry.ir import core
 
 
-def finalize(analyzed: AnalysisResult) -> Module:
+def finalize(analyzed: analysis.Result) -> core.Module:
     """Lower the root of one analysis through ``PassManager``.
 
-    *analyzed* carries at least the ``memory`` family. A Target whose lowering emits
-    the synchronisation plan also needs ``sync``::
+    *analyzed* carries the families the Target's lowering pass names in
+    ``analyses``::
 
-        finalize(analyze(module, entry, analysis=("memory", "sync")))
+        lowering = module.resolve_target().resolve(ConvertHIRToTIR, passes.Options())
+        finalize(analyze(module, entry, analysis=lowering.analyses))
     """
-    return default_pipeline(analyzed.module).run(analyzed.module)
+    return passes.default_pipeline(analyzed.module).run(analyzed.module)
 
 
 __all__ = ["finalize"]

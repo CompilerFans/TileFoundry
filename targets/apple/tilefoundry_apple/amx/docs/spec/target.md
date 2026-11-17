@@ -1,9 +1,9 @@
 # TileFoundry AMX Spec — Target
 
-## 7. `AppleAmx`
+## 7. `amx.Architecture`
 
 ```python
-class AppleAmx:
+class Architecture(target.Architecture):
     """Describe AMX compilation identity and structural capabilities."""
 
     name: str
@@ -14,31 +14,29 @@ class AppleAmx:
     rmem_owner: str
 
     def supports_compute_dtype(self, dtype: DType) -> bool: ...
-
-    def topology_limit(self, name: str) -> int: ...
 ```
 
 - constraints:
   - `name` MUST be the architecture identity used by AMX compilation.
-  - AppleAmx MUST own the supported compute DTypes and instruction capabilities.
-    AMX capabilities MUST NOT introduce a separate program topology level.
+  - amx.Architecture MUST own the supported compute DTypes and instruction capabilities.
+    AMX capabilities MUST NOT introduce a separate program topology.
     The modelled atom catalogue MAY be narrower than the supported compute DTypes.
-  - AppleAmx MUST own the X/Y staging and Z accumulator register files. They are
+  - amx.Architecture MUST own the X/Y staging and Z accumulator register files. They are
     ISA geometry, so every part carrying this coprocessor shares them and a
     device MUST NOT restate them. `staging_bytes` MUST be the size of one
     staging file, the X and Y files being equal.
   - `rmem_owner` MUST be `thread`: logical register state belongs to the issuing
     CPU thread. This does not imply one physical AMX engine per thread.
   - Product- and frequency-dependent throughput values MUST NOT be stored on
-    AppleAmx.
-  - AMX has no CTA thread level, so AppleAmx MUST carry no CTA thread limit.
+    amx.Architecture.
+  - AMX has no CTA or thread topology, so amx.Architecture MUST carry no CTA thread limit.
   - No field MAY carry a default: every value comes from the installed
-    document ([target §1](../../../../../../docs/spec/target.md#1-target)0).
+    document ([target §10](../../../../../../docs/spec/target.md#10-installed-hardware-resources)).
 
 ## 8. `AppleM2Pro`
 
 ```python
-class AppleM2Pro:
+class AppleM2Pro(target.Device):
     """Describe the apple_m2_pro package's fixed hard resource limits."""
 
     name: str
@@ -53,7 +51,7 @@ class AppleM2Pro:
     unified_memory_capacity_bytes: int
     unified_memory_owner: str
     unified_memory_bandwidth_bytes_per_second: int
-    _unit_flops: tuple[tuple[str, tuple[tuple[DType, int], ...]], ...]
+    unit_flops: tuple[tuple[str, tuple[tuple[DType, int], ...]], ...]
 
     performance_amx_f16: int | None
     performance_host_lane_events: int | None
@@ -63,41 +61,41 @@ class AppleM2Pro:
 
 - constraints:
   - AppleM2Pro MUST describe one package and MUST NOT carry a machine count.
-  - `sm_count` MUST be the number of independent AMX units, which is the
-    parallel-unit count a makespan divides work over. It MUST NOT be read as a
-    core count: the performance cores outnumber the units and share them, so it
+  - `sm_count` MUST be the number of independent AMX units. This is the
+    parallel-unit count that a makespan divides work over. It MUST NOT be read as a
+    core count. The performance cores outnumber the units and share them. It
     MUST NOT exceed `performance_core_count`.
   - Cache and core facts MUST distinguish the performance core from the
-    efficiency core, and every value MUST come from the installed document
-    ([target §1](../../../../../../docs/spec/target.md#1-target)0). No field MAY carry a default.
+    efficiency core. Every value MUST come from the installed document
+    ([target §10](../../../../../../docs/spec/target.md#10-installed-hardware-resources)). No field MAY carry a default.
   - A core-level tile's resident footprint MUST be bounded by
     `l1d_bytes_per_performance_core`. The AMX register files bound one atom
-    instance instead, which the storage filter enforces rather than a per-tile
-    capacity, so the two MUST NOT be conflated.
+    instance instead. The storage filter enforces this bound rather than a per-tile
+    capacity. The two bounds MUST NOT be conflated.
   - `unified_memory_owner` MUST be `target`; both the `host` and `gmem`
     explicit levels project that one target-wide ownership fact.
-  - `throughput_for` MUST be keyed by execution unit as well as DType, because
-    the AMX coprocessor and the core's NEON pipes have separate measured rates.
+  - `throughput_for` MUST be keyed by execution unit as well as DType.
+    The AMX coprocessor and the core's NEON pipes have separate measured rates.
   - A tile's traffic MUST be charged against
     `unified_memory_bandwidth_bytes_per_second`, which unified memory backs.
   - `throughput_for` MUST return a measured per-unit throughput recorded in the
-    installed document, and MUST raise an actionable error for a unit or compute
-    DType with no measured entry rather than return an estimate.
+    installed document. It MUST raise an actionable error for a unit or compute
+    DType with no measured entry. It MUST NOT return an estimate.
   - `performance_amx_f16` and `performance_host_lane_events` MUST read their
     available or unavailable entries from the installed document. Estimates MUST
     state their sources and assumptions separately from measured throughput and
     MUST NOT populate `throughput_for`'s measured-rate map.
   - Generic `thread` PerformanceServiceFacts MUST leave rates unknown while
-    placement between performance and efficiency cores is unspecified. Existing
+    core selection between performance and efficiency cores is unspecified. Existing
     P-core observations and estimates MUST NOT be projected as equal rates for
     all CPU threads. Stored AMX rates and unit-count estimates MUST NOT be
     multiplied by the CPU thread count.
 
 
-## 9. `AmxTarget`
+## 9. `amx.Target`
 
 ```python
-class AmxTarget(Target):
+class Target(target.Target):
     """Compose one AMX target from one architecture and one device."""
 
     name: ClassVar[str] = "amx"
@@ -122,32 +120,32 @@ class AmxTarget(Target):
 
 - constraints:
   - `device` and `architecture` MUST accept an installed document ID, a
-    document path, or a concrete value, on the same terms as
+    document path, or a concrete value. The terms are the same as
     [target §4](../../../../../nvidia/tilefoundry_nvidia/cuda/docs/spec/target.md#4-cudatarget). An omitted architecture MUST be read from the device
     document's sole compatibility declaration.
-  - `AmxTarget()` MUST select the installed `apple.amx` and `apple.m2_pro`
+  - `amx.Target()` MUST select the installed `apple.amx` and `apple.m2_pro`
     documents, and `arch` MUST equal
     `architecture.name`.
-  - `AmxTarget.available()` MUST contain one value per device document whose
+  - `amx.Target.from_installed()` MUST contain one value per device document whose
     sole compatible architecture document is available. Its `identity` MUST be
     that device document's ID.
-  - `get_facts(TopologyFacts).topologies` MUST contain only `thread`, with logical
-    and physical execution-position limits equal to performance plus efficiency
+  - `get_facts(TopologyFacts).topologies` MUST contain only `thread`. Its logical
+    and physical execution-unit limits MUST equal performance plus efficiency
     core counts (12 for the installed AppleM2 Pro). It MUST NOT set `from_target`.
-    `parallel_level` MUST be `thread`. These limits describe program workers,
+    `parallel_topology` MUST be `thread`. These limits describe program workers,
     not independent AMX matrix engines.
   - Declared extents MUST be positive and bounded by that limit, including the
     complete admitted range of a symbolic extent. `amx` MUST be rejected as a
     topology name. Memory execution MUST use the same `thread` vocabulary.
-  - Unsupported topology levels MUST raise an actionable error naming the
-    supported levels, from both the limit lookup and topology validation.
+  - Unsupported topologies MUST raise an actionable error naming the
+    supported topologies. `validate_program_topology` is the core Target's, which reads these Facts.
 
 
 ## Full instruction catalogue
 
 The installed architecture document admits each declared instruction capability
 as `amx_<mnemonic>`. Per-instruction Patterns check legal dtype/mode combinations;
-full catalogue support includes F16/BF16/F32/F64 and signed/unsigned8/16/32-bit
+full catalogue support includes F16/BF16/F32/F64 and signed/unsigned 8/16/32-bit
 views where the particular instruction defines them. A dtype listed by the
 architecture does not make every instruction accept it.
 
@@ -172,8 +170,8 @@ Target generation Facts bridge participates in selection.
 The unchanged capabilities are SET, CLR, LDZ, LDZI, STX, STY, STZ, STZI,
 FMA16/32/64, FMS16/32/64, and MAC16, retaining names such as `amx_fma32`.
 The installed `apple.amx` ID remains the AppleM2 capability catalogue, preserving the
-existing `apple.m2_pro` compatibility reference and default `AmxTarget()`.
-The additional architecture documents reuse the same schema and `AppleAmx`
+existing `apple.m2_pro` compatibility reference and default `amx.Target()`.
+The additional architecture documents reuse the same schema and `amx.Architecture`
 structure; they do not add AppleM1/AppleM3/AppleM4 device specifications or measured rates.
 
 These capability partitions come from the original C emulator and its

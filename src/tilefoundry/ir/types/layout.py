@@ -1,74 +1,91 @@
+"""The CuTe layout types and their ``layout.hpp`` / ``layout_composed.hpp`` construction and access.
+
+``Layout`` is CuTe ``Layout<Shape, Stride>``; its shape and strides may be a
+scalar. ``ComposedLayout`` is CuTe ``ComposedLayout<A, Offset, B>`` with ``inner``
+for ``layout_a()`` and ``outer`` for ``layout_b()``. ``Swizzle`` is CuTe
+``Swizzle<B, M, S>`` (``swizzle.hpp``). Functions taking a layout also take an
+IntTuple and then read it as ``int_tuple`` does.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
-from .int_tuple import flatten as _flat
-from .int_tuple import product
+from tilefoundry.ir import expr
+
+from . import int_tuple
+from .stride import LayoutRight, compact_major, crd2idx
+
+__all__ = [
+    "ComposedLayout",
+    "Layout",
+    "LayoutBase",
+    "NotProjectableError",
+    "Swizzle",
+    "canonical_mode",
+    "coshape",
+    "cosize",
+    "depth",
+    "domain_offset",
+    "flatten",
+    "get",
+    "plain_layout",
+    "rank",
+    "select",
+    "size",
+    "take",
+    "unflatten",
+]
 
 
 class LayoutBase:
     """Common domain-shape contract for tensor layout descriptors."""
 
-    @property
-    def domain_rank(self) -> int:
-        return len(flatten(self.shape))
 
-
-class NotProjectable(ValueError):
+class NotProjectableError(ValueError):
     """A layout cannot serve as a mesh execution scope (not inverse-projectable)."""
 
 
 @dataclass(frozen=True)
 class Layout(LayoutBase):
-    """Cute-style layout: shape + per-axis cute strides."""
+    """CuTe ``layout.hpp`` ``Layout<Shape, Stride>``; a scalar shape is one mode.
 
-    shape: tuple["ShapeDim", ...]
-    strides: Optional[tuple["ShapeDim", ...]] = None
+    Without strides the layout is compact row-major (CuTe ``LayoutRight``), and a
+    static extent of 1 gets stride 0. Calling it is CuTe ``operator()``: ``crd2idx``.
+    """
+
+    shape: "int_tuple.IntTuple"
+    strides: "int_tuple.IntTuple" = None
 
     def __post_init__(self):
+        """Fill in compact row-major strides when none are stated."""
         if self.strides is not None:
             return
-        from .stride import compact_row_major  # noqa: PLC0415
-
-        def canonical(mode):
-            if isinstance(mode, tuple):
-                return tuple(canonical(child) for child in mode)
-            if isinstance(mode, int):
-                return mode
-            from .dim import Constant  # noqa: PLC0415
-
-            return (
-                mode.value if isinstance(mode, Constant) and isinstance(mode.value, int) else mode
-            )
-
-        def multiply(a, b):
-            if isinstance(a, int) and isinstance(b, int):
-                return a * b
-            from .dim import DimMul, simplify_dim  # noqa: PLC0415
-
-            return simplify_dim(DimMul, (a, b))
-
-        shape = canonical(tuple(self.shape))
+        shape = canonical_mode(tuple(self.shape) if isinstance(self.shape, list) else self.shape)
         object.__setattr__(self, "shape", shape)
-        object.__setattr__(
-            self, "strides", _normalize_strides(shape, compact_row_major(shape, mul=multiply))
-        )
+        object.__setattr__(self, "strides", compact_major(shape, LayoutRight))
+
+    def __call__(self, coord, *, major="row"):
+        """CuTe ``Layout::operator()``: the index of *coord*."""
+        return crd2idx(coord, self.shape, self.strides, major=major)
+
+
+def canonical_mode(mode):
+    """*mode* with every integer ``Constant`` replaced by its plain integer."""
+    if isinstance(mode, tuple):
+        return tuple(canonical_mode(child) for child in mode)
+    if isinstance(mode, int):
+        return mode
+    return mode.value if isinstance(mode, expr.Constant) and isinstance(mode.value, int) else mode
 
 
 @dataclass(frozen=True)
 class Swizzle:
-    """CuTe ``Swizzle<B,M,S>``: the XOR offset functor, not a layout.
+    """CuTe ``swizzle.hpp`` ``Swizzle<B,M,S>``: the XOR offset functor, not a layout.
 
-    It states a permutation of an *index*, so it has no domain shape of its
-    own and is not a ``LayoutBase``. The domain comes from the
-    ``ComposedLayout`` that carries it in ``inner``.
-
-    ``bits`` is CuTe's ``BBits`` (how many bits are XORed), ``base`` its
-    ``MBase`` (how many low bits are left alone) and ``shift`` its ``SShift``
-    (the signed distance from the source mask to the target mask).
-
-    See [shard §4.1](docs/spec/shard.md#41-swizzle).
+    It permutes an index and has no domain shape of its own, so it is not a
+    ``LayoutBase``. ``bits`` is ``BBits``, ``base`` is ``MBase`` and ``shift`` is
+    ``SShift``, which is also ``msk_sft``. See [shard §4.1](docs/spec/shard.md#41-swizzle).
     """
 
     bits: int
@@ -76,6 +93,7 @@ class Swizzle:
     shift: int
 
     def __post_init__(self) -> None:
+        """Refuse a swizzle that is not a ``Swizzle<B,M,S>``."""
         for name in ("bits", "base", "shift"):
             value = getattr(self, name)
             if not isinstance(value, int) or isinstance(value, bool):
@@ -90,65 +108,40 @@ class Swizzle:
             )
 
     @property
-    def bit_mask(self) -> int:
+    def bit_msk(self) -> int:
         """CuTe ``bit_msk``: the ``bits`` low bits."""
         return (1 << self.bits) - 1
 
     @property
-    def yyy_mask(self) -> int:
+    def yyy_msk(self) -> int:
         """CuTe ``yyy_msk``: the bits read out of the index."""
-        return self.bit_mask << (self.base + max(0, self.shift))
+        return self.bit_msk << (self.base + max(0, self.shift))
 
     @property
-    def zzz_mask(self) -> int:
+    def zzz_msk(self) -> int:
         """CuTe ``zzz_msk``: the bits XORed in the index."""
-        return self.bit_mask << (self.base - min(0, self.shift))
+        return self.bit_msk << (self.base - min(0, self.shift))
 
     @property
     def swizzle_code(self) -> int:
         """CuTe ``swizzle_code``: every bit this swizzle touches."""
-        return self.yyy_mask | self.zzz_mask
+        return self.yyy_msk | self.zzz_msk
 
     def __call__(self, offset: int) -> int:
-        """``offset ^ shiftr(offset & yyy_msk, msk_sft)`` (CuTe ``apply``)."""
-        selected = offset & self.yyy_mask
+        """CuTe ``Swizzle::apply``: ``offset ^ shiftr(offset & yyy_msk, msk_sft)``."""
+        selected = offset & self.yyy_msk
         moved = selected >> self.shift if self.shift >= 0 else selected << -self.shift
         return offset ^ moved
 
 
-def make_swizzle(active_y: int, active_z: int) -> Swizzle:
-    """CuTe ``make_swizzle<Y,Z>()``: build the swizzle XORing *Y* onto *Z*."""
-    bits_y, bits_z = active_y.bit_count(), active_z.bit_count()
-    if bits_y != bits_z:
-        raise NotImplementedError(
-            f"composition: the Y mask {active_y:#x} holds {bits_y} bits and the Z "
-            f"mask {active_z:#x} holds {bits_z}; only an equal-width pair is a "
-            f"Swizzle"
-        )
-    if bits_y == 0:
-        return Swizzle(0, 0, 0)
-    trailing_y = (active_y & -active_y).bit_length() - 1
-    trailing_z = (active_z & -active_z).bit_length() - 1
-    swizzle = Swizzle(bits_y, min(trailing_y, trailing_z), trailing_y - trailing_z)
-    if swizzle.swizzle_code != (active_y | active_z):
-        raise NotImplementedError(
-            f"composition: the mask pair ({active_y:#x}, {active_z:#x}) is not a "
-            f"Swizzle<B,M,S>; its bits are not two contiguous equal-width runs"
-        )
-    return swizzle
-
-
 @dataclass(frozen=True)
 class ComposedLayout(LayoutBase):
-    """Represent ``image(c) = inner(offset + outer(c))``.
+    """CuTe ``layout_composed.hpp`` ``ComposedLayout``: ``inner(offset + outer(c))``.
 
-    ``outer`` defines the domain shape and axis numbering; ``None`` means an
-    identity component. ``outer`` and a ``LayoutBase`` ``inner`` may retain a
-    nested ``ShardLayout``. Inversion applies the component inverses in reverse
-    order. ``inner`` may also be a :class:`Swizzle`, which states a
-    non-affine permutation of the index and carries no domain of its own.
-
-    See [shard §4](docs/spec/shard.md#4-composedlayout).
+    ``inner`` is ``layout_a()``, ``offset`` is ``offset()`` and ``outer`` is
+    ``layout_b()``, which gives the domain. ``None`` is an identity component.
+    ``inner`` may be a :class:`Swizzle`. ``outer`` and a ``LayoutBase`` ``inner``
+    may retain a nested ``ShardLayout``. See [shard §4](docs/spec/shard.md#4-composedlayout).
     """
 
     inner: "LayoutBase | Swizzle | None"
@@ -156,161 +149,131 @@ class ComposedLayout(LayoutBase):
     outer: LayoutBase | None
 
     @property
-    def shape(self) -> tuple:
+    def shape(self):
+        """CuTe ``shape()``: the outer layout's shape, else the inner one's."""
         domain = self.outer if self.outer is not None else self.inner
         if domain is None or isinstance(domain, Swizzle):
             return ()
         return domain.shape
 
+    def __call__(self, coord, *, major="row"):
+        """CuTe ``ComposedLayout::operator()``: ``inner(offset + outer(coord))``."""
+        index = self.offset + (coord if self.outer is None else self.outer(coord, major=major))
+        if self.inner is None:
+            return index
+        if isinstance(self.inner, Swizzle):
+            return self.inner(index)
+        return self.inner(index, major=major)
 
-def flat_shape(layout: Layout) -> tuple[int, ...]:
-    """Return CuTe ``flatten(layout.shape())`` as a flat tuple."""
-    return _flat(layout.shape)
 
-
-def flat_stride(layout: Layout) -> tuple[int, ...]:
-    """Flatten a concrete layout's strides."""
-    return _flat(layout.strides)
-
-
-def apply(layout: Layout | ComposedLayout, coord: int) -> int:
-    """``crd2idx`` of a 1-D domain coord: decompose by shape, dot with strides.
-
-    A ``ComposedLayout`` applies its components in order, so this is
-    ``inner(offset + outer(coord))`` — the swizzle case included, since a
-    ``Swizzle`` is exactly a mapping on that index.
-    """
+def get(layout, *indices):
+    """CuTe ``get<I...>``: the mode at *indices*; ``layout.hpp`` and ``layout_composed.hpp``."""
     if isinstance(layout, ComposedLayout):
-        return _apply_any(layout, coord)
-    shape = flat_shape(layout)
-    stride = flat_stride(layout)
-    idx = 0
-    rem = coord
-    for extent, step in zip(shape, stride):
-        idx += (rem % extent) * step
-        rem //= extent
-    return idx
-
-
-def _apply_any(layout, x: int) -> int:
-    """Apply a ``Layout`` / ``ComposedLayout`` (``None`` ≡ identity) to ``x``."""
-    if layout is None:
-        return x
-    if isinstance(layout, Swizzle):
-        return layout(x)
+        return ComposedLayout(layout.inner, layout.offset, get(layout.outer, *indices))
     if isinstance(layout, Layout):
-        return apply(layout, x)
+        return Layout(int_tuple.get(layout.shape, *indices), int_tuple.get(layout.strides, *indices))
+    return int_tuple.get(layout, *indices)
+
+
+def take(layout, b, e):
+    """CuTe ``take<B,E>``: the modes in ``[b, e)``; ``layout.hpp`` and ``layout_composed.hpp``."""
     if isinstance(layout, ComposedLayout):
-        return _apply_any(layout.inner, layout.offset + _apply_any(layout.outer, x))
-    raise NotProjectable(f"cannot apply layout of type {type(layout).__name__}")
+        return ComposedLayout(layout.inner, layout.offset, take(layout.outer, b, e))
+    if isinstance(layout, Layout):
+        return Layout(int_tuple.take(layout.shape, b, e), int_tuple.take(layout.strides, b, e))
+    return int_tuple.take(layout, b, e)
 
 
-def size(layout: Layout) -> int:
-    return product(layout.shape)
+def select(layout, *indices):
+    """CuTe ``select<I...>``: the modes at *indices*; ``layout.hpp``."""
+    if isinstance(layout, ComposedLayout):
+        return ComposedLayout(layout.inner, layout.offset, select(layout.outer, *indices))
+    if isinstance(layout, Layout):
+        return Layout(int_tuple.select(layout.shape, *indices), int_tuple.select(layout.strides, *indices))
+    return int_tuple.select(layout, *indices)
 
 
 def flatten(layout):
-    """CuTe ``flatten``: every mode at the top level, of an arrangement or a tuple.
+    """CuTe ``flatten``: depth at most one; ``layout.hpp`` and ``layout_composed.hpp``.
 
-    CuTe spells this once for each (``layout.hpp`` and the tuple algorithms);
-    here one name reads both, because which was handed over is plain from what
-    comes back.
+    A ``ComposedLayout`` keeps its inner layout and offset.
     """
-    if not isinstance(layout, LayoutBase):
-        return _flat(layout)
     if isinstance(layout, ComposedLayout):
-        return flatten(layout.outer) if layout.outer is not None else Layout((), ())
-    strides = layout.strides
-    return Layout(
-        shape=_flat(layout.shape),
-        strides=_flat(strides),
-    )
-
-
-def unflatten(layout: LayoutBase, profile) -> "Layout":
-    """CuTe ``unflatten``: a flat arrangement nested to *profile*'s shape."""
-    from .int_tuple import unflatten as unflatten_tuple  # noqa: PLC0415 - cycle guard
-
-    strides = layout.strides
-    return Layout(
-        shape=unflatten_tuple(tuple(layout.shape), profile),
-        strides=unflatten_tuple(tuple(strides), profile),
-    )
-
-
-def rank(layout: LayoutBase) -> int:
-    """CuTe ``rank``: how many modes a layout states at its top level."""
-    return len(layout.shape)
-
-
-def get(layout: LayoutBase, index: int) -> "Layout":
-    """CuTe ``get<I>``: one mode of a layout, as a layout of its own."""
-    shape = layout.shape[index]
-    strides = layout.strides[index]
-    return Layout(
-        shape=shape if isinstance(shape, tuple) else (shape,),
-        strides=strides if isinstance(strides, tuple) else (strides,),
-    )
-
-
-def take(layout: LayoutBase, begin: int, end: int) -> "Layout":
-    """CuTe ``take<B, E>``: the modes in ``[begin, end)``, as a layout."""
-    strides = layout.strides
-    return Layout(
-        shape=tuple(layout.shape[begin:end]),
-        strides=tuple(strides[begin:end]),
-    )
-
-
-__all__ = [
-    "LayoutBase",
-    "NotProjectable",
-    "apply",
-    "flatten",
-    "size",
-    "unflatten",
-    "Layout",
-    "Swizzle",
-    "ComposedLayout",
-    "flat_shape",
-    "flat_stride",
-    "get",
-    "make_swizzle",
-    "rank",
-    "normalize_layout",
-    "take",
-]
-
-
-def _normalize_strides(shape, strides):
-    if isinstance(shape, tuple):
-        return tuple(
-            _normalize_strides(one, step) for one, step in zip(shape, strides, strict=True)
-        )
-    from .dim import Constant  # noqa: PLC0415
-
-    extent = shape.value if isinstance(shape, Constant) else shape
-    return (
-        0 if isinstance(extent, int) and not isinstance(extent, bool) and extent == 1 else strides
-    )
-
-
-def normalize_layout(layout: LayoutBase) -> LayoutBase:
-    """Normalize unit leaves without changing modes, placement or addresses."""
-    from dataclasses import replace  # noqa: PLC0415
-
+        outer = None if layout.outer is None else flatten(layout.outer)
+        return ComposedLayout(layout.inner, layout.offset, outer)
     if isinstance(layout, Layout):
-        return replace(layout, strides=_normalize_strides(layout.shape, layout.strides))
-    if isinstance(layout, ComposedLayout):
-        return replace(
-            layout,
-            outer=normalize_layout(layout.outer) if layout.outer is not None else None,
-            inner=normalize_layout(layout.inner)
-            if isinstance(layout.inner, LayoutBase)
-            else layout.inner,
-        )
-    from .shard_layout import ShardLayout  # noqa: PLC0415
+        return Layout(int_tuple.flatten(layout.shape), int_tuple.flatten(layout.strides))
+    return int_tuple.flatten(layout)
 
-    if isinstance(layout, ShardLayout):
-        return replace(layout, layout=normalize_layout(layout.layout))
-    raise TypeError(f"not a tensor layout: {type(layout).__name__}")
+
+def unflatten(layout, profile):
+    """CuTe ``unflatten``: a flat layout or tuple nested to *profile*'s structure."""
+    if isinstance(layout, Layout):
+        return Layout(
+            int_tuple.unflatten(layout.shape, profile),
+            int_tuple.unflatten(layout.strides, profile),
+        )
+    return int_tuple.unflatten(layout, profile)
+
+
+def rank(layout, *indices):
+    """CuTe ``rank``: the number of top-level modes; ``layout.hpp`` and ``layout_composed.hpp``."""
+    if isinstance(layout, LayoutBase):
+        return int_tuple.rank(layout.shape, *indices)
+    return int_tuple.rank(layout, *indices)
+
+
+def depth(layout, *indices):
+    """CuTe ``depth``: how deeply the shape nests; ``layout.hpp`` and ``layout_composed.hpp``."""
+    if isinstance(layout, LayoutBase):
+        return int_tuple.depth(layout.shape, *indices)
+    return int_tuple.depth(layout, *indices)
+
+
+def size(layout, *indices):
+    """CuTe ``size``: the number of coordinates of the mode at *indices*."""
+    if isinstance(layout, LayoutBase):
+        return int_tuple.size(layout.shape, *indices)
+    return int_tuple.size(layout, *indices)
+
+
+def coshape(layout: Layout, *indices):
+    """CuTe ``layout.hpp`` ``coshape``: one past the largest index of the mode at *indices*.
+
+    A symbolic stride counts as non-negative.
+    """
+    shape = int_tuple.get(layout.shape, *indices)
+    strides = int_tuple.get(layout.strides, *indices)
+    last = int_tuple.inner_product(
+        int_tuple.transform_leaf(shape, lambda s: s - 1),
+        int_tuple.transform_leaf(strides, lambda d: abs(d) if isinstance(d, int) else d),
+    )
+    return last + 1
+
+
+def cosize(layout, *indices):
+    """CuTe ``cosize``: the codomain size; ``layout.hpp`` and ``layout_composed.hpp``.
+
+    A composed layout's codomain is its outer layout's.
+    """
+    if isinstance(layout, ComposedLayout):
+        return cosize(layout.outer, *indices)
+    return int_tuple.size(coshape(layout, *indices))
+
+
+def domain_offset(coord, layout, *, major="row"):
+    """CuTe ``domain_offset``: the layout to use at *coord* and the index left to add.
+
+    A plain layout returns ``(layout, layout(coord))`` (``layout.hpp``). A composed
+    layout moves its own offset and returns ``(layout, 0)`` (``layout_composed.hpp``).
+    """
+    if isinstance(layout, ComposedLayout):
+        moved = coord if layout.outer is None else layout.outer(coord, major=major)
+        return ComposedLayout(layout.inner, layout.offset + moved, layout.outer), 0
+    return layout, layout(coord, major=major)
+
+
+def plain_layout(layout):
+    """CuTe ``ComposedLayout::layout_b()``; a plain layout is returned as it is."""
+    return layout.outer if isinstance(layout, ComposedLayout) else layout
+

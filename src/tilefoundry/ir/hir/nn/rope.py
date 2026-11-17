@@ -13,40 +13,25 @@ from __future__ import annotations
 
 import isl
 
-from tilefoundry.evaluator.registry import register_eval
-from tilefoundry.evaluator.value import TensorValue, TupleValue, to_torch_dtype
-from tilefoundry.ir.core import Op
-from tilefoundry.ir.core.param_def import ParamDef
-from tilefoundry.ir.core.register import register_op
-from tilefoundry.ir.hir._shard_checks import check_multilinear_partials, reject_partials
-from tilefoundry.ir.isl_interop import shape_to_isl_set
-from tilefoundry.ir.pattern import is_ranked_tensor
-from tilefoundry.ir.types import TupleType
-from tilefoundry.ir.types.utils import is_literal_shape
-from tilefoundry.utils.lazy import torch
-from tilefoundry.visitor_registry import register_typeinfer
-from tilefoundry.visitor_registry.access_relation import (
-    AccessRelation,
-    iterating,
-    logical_coordinates,
-    reached_at,
-    register_access_relation,
-)
+from tilefoundry import core, utils
+from tilefoundry.interfaces import access, cost, evaluator, typeinfer
+from tilefoundry.ir import dim, expr, pattern, types
+from tilefoundry.ir import utils as ir_utils
 
 
-@register_op(dialect='tf', category='nn')
-class RoPE(Op):
+@expr.register_op(dialect='tf', category='nn')
+class RoPE(expr.Op):
     """Rotary position embedding on Q and K. ``head_dim`` must be even."""
 
-    q = ParamDef(kind="input", pattern=is_ranked_tensor())
-    k = ParamDef(kind="input", pattern=is_ranked_tensor())
-    cos_cache = ParamDef(kind="input", pattern=is_ranked_tensor())
-    sin_cache = ParamDef(kind="input", pattern=is_ranked_tensor())
-    pos_ids = ParamDef(kind="input", pattern=is_ranked_tensor())
+    q = expr.ParamDef(kind="input", pattern=pattern.is_ranked_tensor())
+    k = expr.ParamDef(kind="input", pattern=pattern.is_ranked_tensor())
+    cos_cache = expr.ParamDef(kind="input", pattern=pattern.is_ranked_tensor())
+    sin_cache = expr.ParamDef(kind="input", pattern=pattern.is_ranked_tensor())
+    pos_ids = expr.ParamDef(kind="input", pattern=pattern.is_ranked_tensor())
 
 
-@register_typeinfer(RoPE)
-def _(call: "Call", ctx: "TypeInferContext") -> TupleType:
+@typeinfer.register(RoPE)
+def _(call: "expr.Call", ctx: "TypeInferContext") -> types.TupleType:
     q_ty = ctx.type_of(call.args[0])
     k_ty = ctx.type_of(call.args[1])
     cos_ty = ctx.type_of(call.args[2])
@@ -65,25 +50,25 @@ def _(call: "Call", ctx: "TypeInferContext") -> TupleType:
     if isinstance(head_dim_q, int) and isinstance(head_dim_k, int) and head_dim_q != head_dim_k:
         ctx.error(call, f"q head_dim {head_dim_q} != k head_dim {head_dim_k}")
 
-    check_multilinear_partials(
-        ctx,
-        call,
+    ir_utils.check_multilinear_partials(
         (("q", q_ty), ("cos_cache", cos_ty), ("sin_cache", sin_ty)),
+        ctx.target,
+        kind=expr.BinaryKind.MUL,
         anchor="q",
     )
-    check_multilinear_partials(
-        ctx,
-        call,
+    ir_utils.check_multilinear_partials(
         (("k", k_ty), ("cos_cache", cos_ty), ("sin_cache", sin_ty)),
+        ctx.target,
+        kind=expr.BinaryKind.MUL,
         anchor="k",
     )
 
-    reject_partials(ctx, call, "pos_ids", pos_ty.layout)
-    return TupleType(fields=(q_ty, k_ty))
+    ir_utils.reject_partials("pos_ids", pos_ty.layout)
+    return types.TupleType(fields=(q_ty, k_ty))
 
 
-@register_access_relation(RoPE)
-def _rope_access_relation(call: "Call", ctx: "TypeInferContext") -> tuple[AccessRelation, ...]:
+@access.register_relation(RoPE)
+def rope_access_relation(call: "expr.Call", ctx: "TypeInferContext") -> tuple[access.Relation, ...]:
     """GLOBAL level: a rotation per element, read out of a table by position.
 
     Rotating Q and rotating K are instances of the same work, so the space this
@@ -98,14 +83,14 @@ def _rope_access_relation(call: "Call", ctx: "TypeInferContext") -> tuple[Access
     logical_q = ctx.type_of(call.args[0])
     rank = len(q_ty.shape)
     head_dim = len(logical_q.shape) - 1
-    carried = logical_coordinates(q_ty, logical_q)
+    carried = access.logical_coordinates(q_ty, logical_q)
     walked = ", ".join((*(f"d{index}" for index in range(rank)), f"d{rank}"))
     own = ", ".join(f"d{index}" for index in range(rank))
     value = isl.map(f"{{ [{walked}] -> [{own}] : d{rank} = 0 }}")
     grouped = isl.map(f"{{ [{walked}] -> [{own}] : d{rank} = 1 }}")
-    if is_literal_shape(k_ty.shape):
-        grouped = grouped.intersect_range(shape_to_isl_set(tuple(k_ty.shape), {}))
-    value, grouped = AccessRelation(value), AccessRelation(grouped)
+    if expr.is_literal_shape(k_ty.shape):
+        grouped = grouped.intersect_range(dim.shape_to_isl_set(tuple(k_ty.shape), {}))
+    value, grouped = access.Relation(value), access.Relation(grouped)
     positions = ctx.type_of(call.args[4])
     tables = []
     for operand in (2, 3):
@@ -113,7 +98,7 @@ def _rope_access_relation(call: "Call", ctx: "TypeInferContext") -> tuple[Access
         logical_table = ctx.type_of(call.args[operand])
         rows = len(logical_table.shape) - 1
         tables.append(
-            reached_at(
+            access.reached_at(
                 rank + 1,
                 table,
                 logical_table,
@@ -121,13 +106,13 @@ def _rope_access_relation(call: "Call", ctx: "TypeInferContext") -> tuple[Access
                 free=tuple(range(rows)),
             )
         )
-    return iterating(
+    return access.iterating(
         (*q_ty.shape, 2),
         (
             value,
             grouped,
             *tables,
-            reached_at(
+            access.reached_at(
                 rank + 1,
                 positions,
                 ctx.type_of(call.args[4]),
@@ -140,33 +125,62 @@ def _rope_access_relation(call: "Call", ctx: "TypeInferContext") -> tuple[Access
     )
 
 
-@register_eval(RoPE)
-def _eval_rope(ctx):
+def rotate_half(x):
+    half = x.shape[-1] // 2
+    return utils.torch.cat((-x[..., half:], x[..., :half]), dim=-1)
 
-    q = ctx.args[0].data.float()
-    k = ctx.args[1].data.float()
-    pos = ctx.args[4].data.reshape(-1).long()
-    cos = ctx.args[2].data[pos].float()[None, :, None, :]
-    sin = ctx.args[3].data[pos].float()[None, :, None, :]
 
-    def _rotate_half(x):
-        half = x.shape[-1] // 2
-        return torch.cat((-x[..., half:], x[..., :half]), dim=-1)
+@evaluator.register(RoPE)
+def eval_rope(ctx):
+    fields = ctx.result_type.fields
 
-    q_out = q * cos + _rotate_half(q) * sin
-    k_out = k * cos + _rotate_half(k) * sin
-    return TupleValue(
-        elements=(
-            TensorValue(
-                data=q_out.to(to_torch_dtype(ctx.result_type.fields[0].dtype)),
-                type=ctx.result_type.fields[0],
-            ),
-            TensorValue(
-                data=k_out.to(to_torch_dtype(ctx.result_type.fields[1].dtype)),
-                type=ctx.result_type.fields[1],
-            ),
+    def rope(q, k, cos, sin, pos):
+        pos = pos.reshape(-1).long()
+        cos = cos[pos].float()[None, :, None, :]
+        sin = sin[pos].float()[None, :, None, :]
+        q, k = q.float(), k.float()
+        return tuple(
+            (x * cos + rotate_half(x) * sin).to(evaluator.to_torch_dtype(field.dtype))
+            for x, field in zip((q, k), fields, strict=True)
         )
+
+    xs = tuple(arg.tensor for arg in ctx.args)
+    placements = evaluator.common_placements(*xs)
+    if not placements:
+        held = rope(*(x.tensor for x in xs))
+    else:
+        each = [(p, rope(*(x.to_local(p) for x in xs))) for p in placements]
+        held = tuple(tuple((p, out[i]) for p, out in each) for i in range(len(fields)))
+    return evaluator.TupleValue(
+        tuple(evaluator.TensorValue(core.ShardTensor(field, data)) for field, data in zip(fields, held, strict=True))
     )
 
 
 __all__ = ["RoPE"]
+
+
+@cost.register(RoPE)
+def rope_cost(call: expr.Call, ctx: cost.Context) -> cost.Cost:
+    """Rotate q and k in place against the caches.
+
+    Each rotated element costs one multiply against the cosine, one against
+    the sine of its partner, and the add that combines them. The output is the
+    pair, so its element count already covers both q and k.
+
+    The position-indexed caches contribute one row per call.
+    """
+    query, key, cos_cache, sin_cache, pos_ids = cost.input_types(call, ctx)
+    output = cost.output_type(call, ctx)
+    if not isinstance(query, types.TensorType):
+        raise ValueError("RoPE cost requires a tensor query input")
+    return cost.Cost(
+        {query.dtype: 3 * ir_utils.numel(output)},
+        (
+            cost.TrafficBytes(read=ir_utils.tensor_bytes(query)),
+            cost.TrafficBytes(read=ir_utils.tensor_bytes(key)),
+            cost.TrafficBytes(read=cost.row(cos_cache)),
+            cost.TrafficBytes(read=cost.row(sin_cache)),
+            cost.TrafficBytes(read=ir_utils.tensor_bytes(pos_ids)),
+            cost.TrafficBytes(write=ir_utils.tensor_bytes(output)),
+        ),
+    )

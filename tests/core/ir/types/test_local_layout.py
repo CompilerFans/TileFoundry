@@ -1,11 +1,11 @@
-"""Which part is one instance's, held against the type side's answer.
+"""Which part is one unit's, held against the type side's answer.
 
 ``local_layout`` narrows a real tensor and ``local_type_of`` narrows a Type,
 by the same rule read from the same ``ShardLayout``. They used to be checked
 against each other on every single read, which put a per-call assert on the
 weight path to guard a property of two implementations rather than of any
 input. It is that property, so it is checked here: over a matrix of layouts,
-and over every instance of each, not once per program that happens to run.
+and over every unit of each, not once per program that happens to run.
 """
 
 from __future__ import annotations
@@ -15,59 +15,53 @@ from itertools import product
 
 import pytest
 
-from tilefoundry.ir.types import DType, Layout, Mesh, Topology, make_shard_tensor_type
-from tilefoundry.ir.types.layout import flatten
-from tilefoundry.ir.types.mesh import levels
-from tilefoundry.ir.types.shard_layout import (
-    Broadcast,
-    Split,
-    _local_readback,
-    local_layout,
-    local_layout_and_offset,
-    shard_layout_of,
-)
-from tilefoundry.ir.types.stride import idx2crd, try_compact_major
-from tilefoundry.ir.types.utils import local_type_of
-
-_GPU, _THREAD = Topology("gpu", 2), Topology("thread", 32)
+from tilefoundry.ir import expr, types, utils
 
 
-def _mesh(topology: Topology, extents: tuple[int, ...], names: tuple[str, ...]) -> Mesh:
-    return Mesh((topology,), Layout(extents, try_compact_major(extents)), names)
+def test_zero_stride_mesh_coordinates_do_not_move():
+    mesh = types.Mesh((types.Topology("gpu", 1),), types.Layout((1,)), ("g",))
+    assert types.mesh_coords(mesh, (0,)) == (0,)
+
+
+_GPU, _THREAD = types.Topology("gpu", 2), types.Topology("thread", 32)
+
+
+def _mesh(topology: types.Topology, extents: tuple[int, ...], names: tuple[str, ...]) -> types.Mesh:
+    return types.Mesh((topology,), types.Layout(extents, types.compact_row_major(extents)), names)
 
 
 _CASES = {
-    "one axis one level": ((8, 4), _mesh(_GPU, (2,), ("g",)), (Split(0),)),
-    "the other axis": ((8, 4), _mesh(_GPU, (2,), ("g",)), (Split(1),)),
-    "broadcast keeps it whole": ((8, 4), _mesh(_GPU, (2,), ("g",)), (Broadcast(),)),
+    "one axis one level": ((8, 4), _mesh(_GPU, (2,), ("g",)), (types.Split(0),)),
+    "the other axis": ((8, 4), _mesh(_GPU, (2,), ("g",)), (types.Split(1),)),
+    "broadcast keeps it whole": ((8, 4), _mesh(_GPU, (2,), ("g",)), (types.Broadcast(),)),
     "two axes of one level over one tensor axis": (
         (32,),
         _mesh(_THREAD, (4, 8), ("w", "t")),
-        (Split(0), Split(0)),
+        (types.Split(0), types.Split(0)),
     ),
     "two axes of one level over two tensor axes": (
         (8, 16),
         _mesh(_THREAD, (4, 8), ("w", "t")),
-        (Split(0), Split(1)),
+        (types.Split(0), types.Split(1)),
     ),
     "one axis split, one broadcast": (
         (8, 16),
         _mesh(_THREAD, (4, 8), ("w", "t")),
-        (Split(1), Broadcast()),
+        (types.Split(1), types.Broadcast()),
     ),
 }
 
 
-def _instances(mesh: Mesh) -> int:
-    """How many programs the mesh spreads a tensor over."""
+def _units(mesh: types.Mesh) -> int:
+    """How many units the mesh spreads a tensor over."""
     count = 1
-    for extent in flatten(mesh.layout).shape:
+    for extent in types.flatten(mesh.layout).shape:
         count *= extent
     return count
 
 
 def _elements(layout, offset: int) -> list[int]:
-    """Every element of the whole tensor's engine this instance reaches."""
+    """Every element of the whole tensor's engine this unit reaches."""
     return [
         offset
         + sum(index * stride for index, stride in zip(coord, layout.strides, strict=True))
@@ -77,52 +71,45 @@ def _elements(layout, offset: int) -> list[int]:
 
 @pytest.mark.parametrize("case", sorted(_CASES), ids=lambda name: name)
 def test_the_layout_and_the_type_narrow_the_same_way(case: str) -> None:
-    """Every instance's layout holds the extent the Type says one shard is."""
+    """Every unit's layout holds the extent the Type says one shard is."""
     shape, mesh, attrs = _CASES[case]
-    held = make_shard_tensor_type(shape, mesh=mesh, attrs=attrs, dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
-    want = tuple(local_type_of(held).shape)
+    held = utils.make_shard_tensor_type(shape, mesh=mesh, attrs=attrs, dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
+    want = tuple(utils.local_type_of(held).shape)
 
-    for program_id in range(_instances(mesh)):
-        coordinates = tuple(
-            value
-            for arrangement in levels(mesh)
-            for value in idx2crd(
-                program_id, flatten(arrangement).shape, flatten(arrangement).strides
-            )
-        )
-        layout, _offset = local_layout(shard, shape, coordinates)
-        layout = _local_readback(layout)
+    for unit_id in range(_units(mesh)):
+        layout, _offset = types.local_layout(shard, shape, types.mesh_coords(mesh, (unit_id,)))
+        layout = types.local_readback(layout)
         assert tuple(layout.shape) == want, (
-            f"{case}: instance {program_id} holds {tuple(layout.shape)}, "
+            f"{case}: unit {unit_id} holds {tuple(layout.shape)}, "
             f"while one shard of {shape} is {want}"
         )
 
 
 @pytest.mark.parametrize("case", sorted(_CASES), ids=lambda name: name)
-def test_every_instance_together_tile_the_tensor(case: str) -> None:
+def test_every_unit_together_tile_the_tensor(case: str) -> None:
     """No element is held twice and none is held by nobody.
 
-    Counted over the elements each instance reaches rather than over its
+    Counted over the elements each unit reaches rather than over its
     extents, which is the property the extents alone cannot state: two
-    instances could each hold the right amount and both hold it from the same
+    units could each hold the right amount and both hold it from the same
     place, and an offset that walks off the tensor is only visible once the
     elements it lands on are named.
     """
     shape, mesh, attrs = _CASES[case]
-    held = make_shard_tensor_type(shape, mesh=mesh, attrs=attrs, dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
+    held = utils.make_shard_tensor_type(shape, mesh=mesh, attrs=attrs, dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
 
     covered: Counter[int] = Counter()
-    for program_id in range(_instances(mesh)):
-        layout, offset = local_layout_and_offset(shard, shape, (program_id,))
+    for unit_id in range(_units(mesh)):
+        layout, offset = types.local_layout_and_offset(shard, shape, types.mesh_coords(mesh, (unit_id,)))
         covered.update(_elements(layout, offset))
 
     whole = 1
     for extent in shape:
         whole *= extent
     assert set(covered) == set(range(whole)), (
-        f"{case}: the instances reach {sorted(set(covered))}, not the {whole} "
+        f"{case}: the units reach {sorted(set(covered))}, not the {whole} "
         f"elements of {shape}"
     )
     times = set(covered.values())
@@ -131,35 +118,37 @@ def test_every_instance_together_tile_the_tensor(case: str) -> None:
 
 def test_the_layout_keeps_the_whole_tensors_strides() -> None:
     """A slice is the same rows the same distance apart, begun further in."""
-    mesh = Mesh((_GPU,), Layout((2,), (1,)), ("g",))
-    held = make_shard_tensor_type((4, 4), mesh=mesh, attrs=(Split(1),), dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
+    mesh = types.Mesh((_GPU,), types.Layout((2,), (1,)), ("g",))
+    held = utils.make_shard_tensor_type((4, 4), mesh=mesh, attrs=(types.Split(1),), dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
 
-    assert local_layout_and_offset(shard, (4, 4), (0,))[0].strides == (4, 1)
-    assert [local_layout_and_offset(shard, (4, 4), (gpu,))[1] for gpu in (0, 1)] == [0, 2]
+    assert types.local_layout_and_offset(shard, (4, 4), (0,))[0].strides == (4, 1)
+    assert [types.local_layout_and_offset(shard, (4, 4), (gpu,))[1] for gpu in (0, 1)] == [0, 2]
 
 
 def test_the_outer_axis_steps_over_what_the_inner_one_holds() -> None:
-    """32 elements over a 4x8 mesh leave one each, so instance ``i`` holds it.
+    """32 elements over a 4x8 mesh leave one each, so unit ``i`` holds it.
 
     One step of the outer axis clears the eight the inner one holds, rather
     than the whole the outer axis was already narrowed out of.
     """
-    mesh = Mesh((_THREAD,), Layout((4, 8), (8, 1)), ("w", "t"))
-    held = make_shard_tensor_type((32,), mesh=mesh, attrs=(Split(0), Split(0)), dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
+    mesh = types.Mesh((_THREAD,), types.Layout((4, 8), (8, 1)), ("w", "t"))
+    held = utils.make_shard_tensor_type((32,), mesh=mesh, attrs=(types.Split(0), types.Split(0)), dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
 
-    offsets = [local_layout_and_offset(shard, (32,), (pid,))[1] for pid in range(32)]
+    offsets = [
+        types.local_layout_and_offset(shard, (32,), types.mesh_coords(mesh, (pid,)))[1] for pid in range(32)
+    ]
     assert offsets == list(range(32))
 
 
 def test_a_level_with_no_id_is_left_whole() -> None:
     """A level the host did not place divides nothing; the device does that."""
-    mesh = Mesh((_GPU,), Layout((2, 4), (4, 1)), ("g", "c"))
-    held = make_shard_tensor_type((8, 4), mesh=mesh, attrs=(Split(0), Split(1)), dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
+    mesh = types.Mesh((_GPU,), types.Layout((2, 4), (4, 1)), ("g", "c"))
+    held = utils.make_shard_tensor_type((8, 4), mesh=mesh, attrs=(types.Split(0), types.Split(1)), dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
 
-    layout, offset = local_layout_and_offset(shard, (8, 4), (None,))
+    layout, offset = types.local_layout_and_offset(shard, (8, 4), types.mesh_coords(mesh, (None,)))
     assert (tuple(layout.shape), offset) == ((8, 4), 0)
 
 
@@ -170,9 +159,9 @@ def test_an_extent_its_mesh_axis_does_not_divide_is_refused() -> None:
     shape asked about here is one the layout was not built for -- which is the
     only way the two can disagree, and worth naming rather than slicing.
     """
-    mesh = Mesh((_GPU,), Layout((4,), (1,)), ("g",))
-    held = make_shard_tensor_type((8,), mesh=mesh, attrs=(Split(0),), dtype=DType.f32)
-    shard = shard_layout_of(held.layout)
+    mesh = types.Mesh((_GPU,), types.Layout((4,), (1,)), ("g",))
+    held = utils.make_shard_tensor_type((8,), mesh=mesh, attrs=(types.Split(0),), dtype=expr.DType.f32)
+    shard = types.shard_layout_of(held.layout)
 
-    with pytest.raises(ValueError, match=r"layout positions .* cross logical axes of \(6,\)"):
-        local_layout_and_offset(shard, (6,), (0,))
+    with pytest.raises(ValueError, match=r"layout modes .* cross logical axes of \(6,\)"):
+        types.local_layout_and_offset(shard, (6,), (0,))

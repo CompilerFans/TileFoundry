@@ -1,130 +1,87 @@
 # TileFoundry Spec — Code Organization
 
-Implementation guide (not an architecture spec). Defines the Python
-source tree layout.
+Implementation guide (not an architecture spec). It states where a source file
+lives, how modules import and export, and which checkers enforce the rules. The
+conventions for writing code (S1–S11, C4–C6) are in
+[develop §5](../develop.md#5-principles).
 
-## 1. Directory skeleton
+## 1. Source tree
 
-> This spec describes the **stable layers** only — whether a single
-> `.py` file exists is decided by the naming rules in [§2](#2-file-naming-and-content-rules) and is not
-> enumerated here (so adding a new Op does not require a spec edit).
-> The current file list is whatever `git ls-files src/tilefoundry`
-> reports.
+The tree shows the source packages. It does not list single `.py` files: the
+naming rules of [§2](#2-where-a-new-thing-goes) decide whether a file exists, so
+adding an Op needs no spec edit. The file list is `git ls-files src/tilefoundry`.
 
-The top-level package `src/tilefoundry/` is divided as follows. Each
-directory has an owning spec — that spec is the single source of
-truth for the directory's structure and invariants.
+Each directory has an owning spec, the single source of truth for its structure
+and invariants. The number is the layer of that package in the `[tool.importlinter]`
+contracts of `pyproject.toml`, counted from the bottom. A directory with no
+number is a container or lies outside the contracts.
 
-| Directory | Owning spec | Contents |
-|---|---|---|
-| `ir/core/` | [core-ir](./core-ir.md) | Shared node algebra: `Module` / `Expr` / `Var` / `Constant` / `Tuple` / `Op` / `Call` / `Stmt` (base class) / `OpSchema` / `ParamDef` / definition call-path enumeration / typed metadata attach-detach and diagnostics / `@register_op` / `@register_alias` / `op_registry` / `errors`. |
-| `ir/pattern/` | [core-ir](./core-ir.md) | Operation-declaration predicates: composable pattern values in `pattern.py`, match/binding and rendering mechanics in `match.py`, cross-operand relations in `constraint.py`, and pattern construction/specialization helpers in `utils.py`. |
-| `ir/types/` | [types](./types.md) | Type-system root: `Type` / `TensorType` / `TupleType` / `UnitType` / `CallableType` / `DType` / `StorageKind` / `resolve_storage` / local projections (`local_type_of`) / tensor-leaf, byte-by-storage, and topology-extent queries / `dim.*` (with their typeinfer). |
-| `ir/types/{int_tuple,stride,layout,layout_algebra,swizzle_layout,shard_layout,mesh}.py` | [shard](./shard.md) | `Topology` / `Mesh` / `Layout` / `ComposedLayout` / `ShardLayout` / `ShardAttr` (`Split` / `Broadcast` / `Dynamic` / `Partial`), filed as CuTe files them: int tuples (`flatten` / `unflatten` / `repeat_like` / `product`), strides (`compact_major` / `idx2crd` / `crd2idx`), layouts, general layout algebra, and swizzle-specialized layout algebra each in their own module; mesh construction, separation, and topology-bound checking stay with `Mesh`. |
-| `ir/mesh_scope.py` | [shard](./shard.md) | Which scope a statement stands inside and what it admits: `device_layout`, `covered_by_scope`. Neither a type nor a visitor, so it sits beside `ir/isl_interop.py` rather than in either. |
-| `ir/clause/` | [parser](./parser.md) | Authored `where(layout=..., mesh=..., storage=...)` constraint records: the shared base plus layout, mesh, and storage constraints, attached by the parser and read back by the Python printer. |
-| `ir/visitor.py` | [visitor-mutator](./visitor-mutator.md) | `ExprFunctor` / `ExprVisitor` / `ExprWalker` / `ExprCollector` / `ExprCloner` / `BindingSubstitutionCloner` / `StmtVisitor` / `StmtMutator` / `StmtExprMutator`, plus `collect_exprs`, value-operand/function-value queries, and the canonical `PrimFunction` walk and rewrite entries. |
-| `ir/isl_interop.py` | [types §11](./types.md#11-isl-interoperability) | Interoperation between dimension and shape IR values and isl: expression rendering and decoding, normalization, value ranges, and shape-domain construction. Pure isl operations remain in `utils/isl_utils.py`. |
-| `ir/hir/` | [hir](./hir.md) | HIR Op layer; one subdirectory per multi-operation category (`math/` / `tensor/` / `nn/` / `shape/` / `sharding/`), with the standalone scheduling carrier in `schedule.py`. One real Op per `.py` ([§2](#2-file-naming-and-content-rules) rule 1); surface-alias schemas have no per-name file and live in each category's `aliases.py` ([§2](#2-file-naming-and-content-rules) rule 5). |
-| `schedule/` | [schedule](./schedule.md) | Schedule finalization, instruction facts, and candidate discovery over HIR. |
-| `ir/tir/` | [tir](./tir.md) | TIR layer: `stmt.py` re-exports the `Stmt` base from `ir/core/stmt.py`; `stmts.py` hosts the general TIR `Stmt` subclasses (`LetStmt` / `Evaluate` / `Sequential` / `MeshScope` / …); `prim_function.py`; effect Ops and TIR-owned Expr Ops by category (`memory/` / `nn/` / …); `launch.py` owns `Launch` and its authored launch-attribute descriptors; `arith.py` / `reduce.py` for tag-dispatched `Binary` / `Unary` / `Reduce`; `intrinsic.py` for the `@intrinsic` decorator. Target-specific nodes live in `targets/<vendor>/tilefoundry_<vendor>/<target>/ir/tir/<category>/` per [§2](#2-file-naming-and-content-rules) Rule 1c. |
-| `parser/` | [parser](./parser.md) | DSL → IR parsing: `base.py` (shared visitor base + dispatch), `hir_parser.py` (`@func` body), `tir_parser.py` (`@prim_func` body), layout sugar / range-slice / dispatch modules. **Not under `ir/`** — the parser is a producer of IR, not an IR sublayer. |
-| `analysis/` | [analysis](./analysis.md) | Fact layer over typed HIR: one module per analysis family. The compact public surface lives in `analysis/__init__.py`; per-target Facts projections live with their owning Target. |
-| `passes/` | [passes](./passes.md) | Pass framework (`pass_base.py` / `pass_manager.py`) plus concrete transforms (`transforms/<pass_name>.py`, [§2](#2-file-naming-and-content-rules) rule 6). |
-| `target/` | [target](./target.md) | Compilation Target classes, class registration, service selection, and architecture/device facts: `base.py` owns `Architecture` / `Device` / `Target` / `register_target` / `registered_targets`; `services.py` owns the immutable service descriptors; each backend owns its concrete Target. Authored code constructs Target values; there is no string resolver. |
-| `target/cpu.py` | [target](./target.md) | The `CpuTarget` backend and its CPU code-generation service selection. |
-| `target/hardware/` | [target](./target.md) | The installed hardware database and its generic machinery: the authored Architecture / Device documents, the envelope and evidence-leaf loader, `HardwareSpecRegistry`, and the exact-key schema reader. It fixes the envelope only; the fact namespace below `facts` belongs to the target package named by a document's `schema`. |
-| `target/<backend>/spec.py` | [target](./target.md) | One backend's typed hardware schemas and the documents it installs, registered into the shared registry as an import side effect. This is where a fact path, its unit, and its cross-field invariants are validated, and where a document becomes an immutable `Architecture` / `Device` value. |
-| `analysis/api.py` | [analysis](./analysis.md) | The public composed Analyze operation: shared authored-program check and normalization, one per-call `AnalyzeContext`, dependency closure, ordering, single execution per member, Metadata-ownership enforcement, and semantic result assembly. |
-| `analysis/registry.py` | [analysis](./analysis.md) | The built-in Analyzer declarations. It re-exports the immutable `Analyzer` descriptor from `target/services.py` and holds no Target dispatch table. |
-| `analysis/errors.py` | [analysis](./analysis.md) | `AnalysisError`, the one diagnostic the whole analysis layer raises, so catching an analysis failure catches every analysis failure rather than the subset the caller happened to import. |
-| `analysis/visitor.py` | [analysis](./analysis.md) | The per-call `AnalyzeContext`, carrying the shared root/current `IterationScope` while a family traverses its work. |
-| `analysis/iteration_scope.py` | [analysis](./analysis.md) | The shared `IterationScope` tree built once from normalized HIR; families query it instead of constructing parallel structure. |
-| `analysis/access.py` | [analysis](./analysis.md) | Access relations resolved against authored iteration scopes, retaining each input's original boundary index. |
-| `analysis/emission.py` | [passes](./passes.md) | What lowering emits for each HIR event: the statements a Call emits, the instruction it issues and the operands that instruction reads and writes, the copies lowering adds from accepted aliases, and the mesh each copy and instruction is issued on. Decided once, so lowering and any reader of what it emits ask the same code. |
-| `analysis/loop_domain.py` | [analysis](./analysis.md) | isl iteration domains built from authored loop bounds. |
-| `analysis/loop_terms.py` | [analysis](./analysis.md) | IR-only resolution of constants, authored loop axes, strides, and bounded invariant offsets into `LoopTerm`; it has no isl dependency. |
-| `analysis/footprint.py` | [analysis](./analysis.md) | Reserved for future target-independent authored-loop footprint policy; access-relation construction stays in `analysis/access.py`. |
-| `analysis/report.py` | [analysis](./analysis.md) | Structured analysis report data, including record-family registration and field serialization. It depends only on analysis/core modules; inspection consumes it to produce text and source annotations. |
-| `analysis/check.py` | [analysis](./analysis.md) | The shared authored-program gate for analysis: authored-type re-derivation, authored validation, call-context validation, and checker-specific input checks. Established once per public call rather than per family. `program_dim_vars` publicly collects dimension declarations reached through program values and execution geometry. |
-| `analysis/facts.py` | [analysis](./analysis.md) | The narrow Facts aggregates the analysis families declare — the memory hierarchy graph, the throughput rates, and the parallel capacity. It is the record of how much hardware each measurement rests on, and names no backend; a Fact shared across consumer families belongs in `target/facts.py`. |
-| `analysis/metadata.py` | [analysis](./analysis.md) | The typed records the families leave on the IR, split by what each number depends on rather than by convenience. |
-| `analysis/compute_cost.py` | [analysis](./analysis.md) | The `compute-cost` family: logical flops per DType and bytes per storage level, from the authored program alone. |
-| `analysis/memory.py` | [analysis](./analysis.md) | The `memory` family: per-Call movement plus Function-wide movement, value lifetimes, per-level peaks, and non-fatal capacity errors for over-full addressable levels. |
-| `analysis/roofline.py` | [analysis](./analysis.md) | The `roofline` family: the recorded work divided by the target's published rates, per Call and aggregated per Function. Adds no count of its own. |
-| `analysis/performance.py` | [analysis](./analysis.md) | The `performance` family: occurrences projected from the shared `IterationScope` tree into flat timeline records and one function envelope, scaled by parallel capacity. It introduces no second scope tree. |
-| `analysis/sync.py` | [analysis](./analysis.md) | The `sync` family: the commits, waits and barriers lowering emits before shared memory accesses, keyed by liveness position, or a refusal when the ordering cannot be proved. It reads the shared `IterationScope`, the memory family's records, `analysis/emission.py` and the completion registry, and builds no scope tree of its own. |
-| `visitor_registry/` | [visitor-registry](./visitor-registry.md) | Shared registry instances and derived visitors: access-relation construction, completion declarations, contexts, ISL helpers, relation building, shard propagation, type inference, verification, code generation, and cost evaluation. |
-| `visitor_registry/op_cost.py` | [analysis](./analysis.md) | Each operation's per-instance flops and bytes, registered into the shared cost-evaluator registry. Owned here rather than by any target package, because the work an operation asks for follows from its own semantics and operand types on every backend. |
-| `inspection/analysis_report.py` | [inspection](./inspection.md) | Presentation of analysis-owned report data as text and annotated source. Analysis owns the structured report data and JSON dump; inspection owns how a human reads it. |
-| `target/<backend>/facts.py` | [target](./target.md) | One backend's Facts projections selected by its Target's `get_facts`. They restate installed documents in the shape a family declared and measure nothing. |
-| `target/facts.py` | [target](./target.md) | Facts used across consumer families, such as topology limits, plus validation for values returned by `Target.get_facts`: the requested frozen-dataclass shape and returned type. A Fact used by one family stays with that family; this module holds no projection registry. |
-| `codegen/` | [codegen](./codegen.md) | Code generation: Target-resolved emission classes; Linkable products in `linkable_function.py` / `linkable_module.py`; Linked products in `linked_function.py` / `linked_module.py`; linking in `link_function.py` / `link_module.py`; and concrete generators under `<target>/` (mirroring `ir/tir/` file layout — `tir/<category>/<name>.py` emitter, [§2](#2-file-naming-and-content-rules) rule 2). **Not under `ir/`** — codegen is a consumer of IR; `templates/` holds boilerplate only. |
-| `runtime/` | [runtime](./runtime.md) | Runtime support (per-target headers, function templates, launch helpers). |
-| `inspection/` | [inspection](./inspection.md) | IR visualisation: DOT, Python printer, web viewer. |
-| `dump/` | [inspection](./inspection.md) | Dump flags, dynamically scoped dump contexts, and file/null dump sinks used by inspection and test integration. |
-| `dsl/` | [parser](./parser.md) (authoring namespace) | User-facing import surface: `tf/` (HIR namespace) / `T/` (TIR namespace) / `_namespace.py` / `_stub_gen.py` / `storage.py` / `__main__.py`. The `tf/__init__.pyi` and `T/__init__.pyi` stubs are produced by `python -m tilefoundry.dsl regen` and are gitignored. |
-| `compile.py` | [architecture](./architecture.md) | `tilefoundry.build` / `compile` / `jit` top-level public verbs. |
-| `module.py` | [parser](./parser.md) | The `@module` decorator entry point and module-level topology authoring constants. |
-| `script.py` | [parser](./parser.md) | `@func` / `@prim_func` / `@intrinsic` decorator entry points. |
-| `__init__.py` | [inspection](./inspection.md) | The top-level `view` convenience entry and re-exports of public compiler surfaces. |
-| `utils/` | [code-organization](./code-organization.md) | Shared leaf machinery: a module here MUST import nothing from `ir/`, `parser/`, `passes/`, `codegen/`, `runtime/` or `cli/`, and MUST name no layer. It is depended on and depends on nothing, which is what lets a consumer outside the package — a pre-commit hook under an interpreter with nothing installed — load one of these modules by path and get the same implementation the package uses. A helper that needs to know a layer belongs in that layer; this is not a home for anything that did not fit. |
+```text
+src/tilefoundry/
+  dispatch/       0   The generic Registry and MissingHandlerError. No IR.      visitor-registry §3
+  utils/          0   Shared leaf machinery (see below).                        code-organization
+  dump/           0   Dump flags, dump contexts and dump sinks.                 inspection
+  services/       1   Functions a lower layer calls and a higher layer          visitor-registry §3.2
+                      implements, and their registry. No IR.
+  ir/                 The IR and its sublayers only.
+    expr/         2   Expr, Op, the op registry, DType, StorageKind, DimVar,    core-ir
+                      the Dim* operations as data, Functor / Visitor.
+    types/        3   Types, layouts, meshes, and TypeFunctor / TypeVisitor /   types, shard,
+                      TypeMutator. Files follow CuTe's filing.                  visitor-mutator
+    dim/          4   The behaviour of dimensions: simplification, isl,         types §4
+                      substitution, MeshCoord.
+    utils/        5   Helpers over types: leaves, sizes, bounds,                types
+                      compatibility, local views, mesh scope, tiling.
+    clause/       7   Authored where(...) constraint records.                   parser
+    pattern/      7   Operation-declaration predicates and the matcher.         core-ir
+    core/         8   Structure nodes both IR layers share; Expr and Stmt       core-ir,
+                      visitors.                                                 visitor-mutator
+    hir/         10   HIR Ops by category; schedule.py holds ScheduleOp.        hir
+    tir/         10   TIR Ops by category; launch.py holds Launch.              tir
+  target/         6   Target, Architecture, Device, Facts, cpu.Target and the   target
+                      hardware database (hardware/).
+  core/           7   ShardTensor and local_type, shared by the evaluator and   evaluator
+                      the runtime.
+  interfaces/     9   One subpackage per interface: valuation, typeinfer,       visitor-registry,
+                      verify, cost, access, evaluator, schedule.                evaluator
+  verifier/      11   Whole-function and whole-module verification.            visitor-registry §5
+  analysis/      12   One module per analysis family over typed HIR.            analysis
+  parser/        12   DSL to IR parsing and the authoring decorators.           parser
+  inspection/    13   Printers, DOT, the viewer and analysis reports.           inspection
+  passes/        13   Pass framework, passes.Options, default_pipeline, and     passes
+                      transforms/.
+  codegen/       14   Code generation, linking, the CPU generator (cpu/) and    codegen
+                      templates/.
+  schedule/      15   Schedule finalization, candidate discovery and the core   schedule
+                      pairings.
+  runtime/       15   Runtime support and headers (include/).                   runtime
+  compiler/      16   build, compile, jit and compiler.Options.                 architecture
+  dsl/           17   The tf / T author namespaces (tf/, T/).                    parser §2
+  cli/           17   The tilefoundry command, one module per command.          cli
+  bootstrap.py   18   Imports the registering packages and loads the installed  code-organization
+                      Targets, once, when tilefoundry is imported.
+  __init__.py         Re-exports the public surfaces; it imports bootstrap.     inspection
+  orchestrator/       Outside the source rules (§4).
+targets/<vendor>/tilefoundry_<vendor>/<target>/
+                 20   A backend, above tilefoundry. Its subdirectories are the  target §1.3
+                      core categories it fills.
+  nvidia: cuda/{analysis, codegen, docs, ir, models, passes, schedule, target}
+  apple:  amx/{docs, evaluator, include, ir, runtime, target}
+```
 
-**Stage boundary.** The pipeline picture in
-[architecture §1](./architecture.md#1-spec-relationship-map) places `parser/`
-and `codegen/` outside `ir/` (front-end producer and back-end consumer); the
-physical directory layout reflects that boundary directly.
+A package imports only packages on lower rows; the packages of one row do not
+import each other. All rows live inside the distribution packages; a row is
+not a separate distribution.
 
-**Reading notes:**
+`utils/` is shared leaf machinery. A module here MUST import nothing from `ir/`,
+`parser/`, `passes/`, `codegen/`, `runtime/` or `cli/`. A module here MUST name
+no layer. It depends on nothing. A consumer outside the package can load one of
+these modules by path and get the same implementation the package uses. An
+example is a pre-commit hook under an interpreter with nothing installed. A
+helper that needs to know a layer belongs in that layer. This directory is not a home
+for anything that did not fit.
 
-- `ir/` holds the IR proper and its sublayers only. `ir/types/` is the
-  root of the type system, and the shard / layout types sit in it
-  directly ([architecture §3](./architecture.md#3-type-system)): they
-  are types, and a folder naming them a sublayer said nothing a reader
-  could use. Their filing follows CuTe's, one module per thing the
-  algebra is written against.
-- `codegen/` and `parser/` sit outside `ir/`. By the
-  [architecture §1](./architecture.md#1-spec-relationship-map)
-  pipeline they are the front-end producer and back-end consumer of
-  IR, not IR sublayers.
-- `analysis/` sits outside `ir/` because it derives facts about typed HIR
-  rather than defining an IR layer. It reads the IR and the `Target` and
-  decides nothing over what it measures
-  ([architecture §5](./architecture.md#5-analysis--optimization)).
-- A target package's `codegen/` consumes TIR; an HIR `Function` enters only
-  for skeleton emission. Its TIR subtree mirrors `ir/tir/`, while `hir/`
-  holds the skeleton emission of an HIR `Function`.
-- Shared launch descriptors belong to `ir/tir/launch.py`; target-specific
-  launch attributes live in their target package. The geometry a
-  kernel is launched at is settled where the `Launch` is written
-  ([passes §7.3](./passes.md#73-inserthostentrypass)) and read back off
-  it by `codegen/topology.py`, rather than derived a second time inside
-  codegen or carried past it as a runtime-owned metadata type. The two launch
-  contracts are distinct even though both are consumed across the codegen
-  boundary.
-
-`ir/types/layout_algebra.py` has a mechanically checkable public surface:
-every name in its `__all__` MUST have the same name in CuTe, with
-`is_inverse_projectable` as its sole exception. Python's missing overload
-dispatch requires the separately named `supports_composition`,
-`supports_inverse`, and `inverse` adapters in `swizzle_layout.py`;
-`NotProjectable` in `layout.py` is the named Python diagnostic needed by
-composed application and inversion. These are explicit exceptions, not a
-license for unrelated helpers in the algebra modules.
-
-`ir/pattern/`, `ir/clause/`, `visitor_registry/`, and `dump/` are cross-cutting packages;
-their stable responsibilities are owned by [core-ir](./core-ir.md),
-[parser](./parser.md), [visitor-registry](./visitor-registry.md), and [inspection](./inspection.md),
-respectively. Their internal file layout is not a per-Op contract.
-`ir/pattern/` MUST NOT import `inspection/`, not even inside a function: a failed
-match answers with the matcher's `Refusal`, and the consumer that reports it
-turns that data into text with `PatternPrinter.refusal`. `inspection/` may
-import `ir/pattern/`; the reverse edge does not exist. Likewise target-owned TIR
-atoms never import `inspection/`: an atom is a `Printable` from `ir/core/`, a
-printer hands itself to `atom.print(printer, ctx)`, and the printer does not
-import an atom class.
-
-## 2. File naming and content rules
+## 2. Where a new thing goes
 
 **Rule 1 — one real Op = one file.** A real Op class lives in
 `ir/<hir|tir>/<category>/<op_name>.py`. The file name is the
@@ -132,118 +89,208 @@ snake_case of the Op class CamelCase (`MatMul` → `matmul.py`,
 `RMSNorm` → `rms_norm.py`). TIR effect Ops and TIR-owned Expr Ops
 follow the same rule.
 
-**Rule 1a — surface-alias schemas have no per-name file.** A surface
-alias ([core-ir §2.3](./core-ir.md#23-op))
-has no IR class — its builder routes to a kinded target Op. All
-aliases for a category live together in `aliases.py` (e.g. the 19
-HIR math sugar names `add` / `sub` / `cmp_eq` / `neg` / … all
-register in `ir/hir/math/aliases.py`).
-
-**Rule 1b — tag-dispatched IR classes.** `Binary` / `Unary` /
-`Reduce` and other Op classes that fold many surface names through a
-`kind` attribute live in one file per IR class
-(`ir/hir/math/binary.py` / `ir/hir/math/unary.py` /
-`ir/tir/arith.py` / `ir/tir/reduce.py`). This does not contradict
-Rule 1: "one Op = one file" means **one IR class** per file; aliases
-are not IR classes, so they go through Rule 1a.
-
-**Rule 1c — target-specific code lives in a plugin package.** A backend lives
-under `targets/<vendor>/tilefoundry_<vendor>/<name>/`.
-Its internal paths preserve the core categories: `target/`, `ir/hir/`,
-`ir/tir/`, `codegen/`, `passes/` and `visitor_registry/`. Target-owned IR
-nodes nest as `ir/{dialect}/{category}/<name>.py` within that package;
-target-neutral abstractions stay in core at `ir/{dialect}/{category}/`. A
-target-specific rule for a target-neutral Op follows the same dialect and
-category path, without redefining the Op class.
-The backend-bound construction stays in TIR: HIR is the checking reference
-side, and carrying the instruction name in that reference would make two
-targets require different HIR references. (`codegen/` and `runtime/` are
-**target-first** instead — their primary axis is the target — so each tree is
-organized by its own primary axis.)
-
-**Rule 1d — a single carrier may be its category.** When an IR category consists
-of one carrier operation named for that category, it may live directly at
-`ir/<hir|tir>/<category>.py` instead of the redundant
-`ir/<hir|tir>/<category>/<category>.py`. It MUST declare its dialect and category
-explicitly. `ScheduleOp` is this exception: it lives in `ir/hir/schedule.py` and
-registers as dialect `tf`, category `schedule`.
-
-**Rule 2 — one (node, target) codegen = one file.** Each handler
-lives at `codegen/<target>/tir/<category>/<name>.py`. Stmt emitters,
-Expr-Op emitters, and tag-dispatched (`arith`, `reduce`) emitters
-each get their own file. HIR skeleton emission is the sole exception to the
-TIR input rule: its handler lives at `codegen/<target>/hir/function.py` and
-MUST NOT emit HIR operation bodies.
-
-**Rule 3 — what an IR-class file contains:**
-
-- **HIR Op file** (`ir/hir/<cat>/<name>.py`): Op class +
-  `@register_typeinfer(Op)` + `@register_cost_evaluator(Op)` (if any).
-- **TIR effect Op file** (`ir/tir/<cat>/<name>.py`): Op class +
-  `@register_typeinfer(Op)` (returning `UnitType`) +
-  `@register_verify_stmt(Op)`. The verify rule keys on the Op class
-  even though the invocation is an `Evaluate(op, args)` Stmt — see
-  [visitor-registry §5](./visitor-registry.md#5-instance-2--verify).
-- **TIR-owned Expr Op file** (`ir/tir/memory/{alloc_tensor,ptr_of,memory_span,tensor_view}.py`,
-  …): Op class + `@register_typeinfer(Op)` + `@register_cost_evaluator(Op)`
-  (if any). Call-position constraints are checked by the enclosing Stmt's
-  `@register_verify_stmt`.
-- **`<category>/aliases.py` file** (Rule 1a): `@register_alias(...)`
-  declarations whose builders construct the target Op instance.
-
-**Rule 4 — what a target codegen file contains:** the `register_codegen`
-declaration naming that target, `Role.EMIT`, and that op / stmt class
-([visitor-registry §6](./visitor-registry.md#6-instance-3--codegen)), and
-nothing else. A target's own calling convention — how it declares a parameter
-and how a caller passes one — lives in that target's `abi.py`, not in a
-per-node file.
-
-**Rule 5 — `<category>/__init__.py` re-export rules:** real Op submodules are
-re-exported; aliases are imported only for registration side effects; user imports
-go through [parser §2](./parser.md#2-syntax-and-rules).
-
-**Rule 6 — one pass = one file.** A pass class lives in
-`passes/transforms/<pass_name>.py`; internal visitors / mutators stay in that file.
-
-**Rule 7 — what template files contain.** `codegen/<target>/templates/*.j2`
-carry boilerplate assembly only; emitters live in Python walkers.
-
-### 2.1 Package export rule
-
-`tilefoundry.ir.types` re-exports type classes and `make_*` constructors. Other
-functions are imported from the module that owns them; for example,
-`make_mesh` is available at the package surface, while `separate` is imported
-from `tilefoundry.ir.types.mesh`.
-
-## 3. Multi-agent parallelism guarantee
-
-The lock granularity is a single `(node, target)` pair. The naming rules in
-[§2](#2-file-naming-and-content-rules) imply that two agents working on different
-`(node, target)` pairs touch disjoint files; cross-cutting changes confine
-themselves to the owning directory.
-
-## 4. DSL package layout
-
-The author-facing `tf` and `T` modules delegate attribute lookup to one
-`Dialect` instance each. Each level exposes registered operations, alias
-builders, types and child namespaces; unknown names raise `AttributeError`.
-
-### 4.1 Built-in op-class location convention
-
 Core operations live under `src/tilefoundry/ir/<hir|tir>/<category>/`;
 plugin operations use the same layout within their package. `@register_op`
 requires explicit `dialect` and `category` arguments regardless of location.
 Its optional `namespace` selects the DSL path independently of that category.
 
-### 4.2 `.pyi` stub regeneration
+**Rule 1a — surface-alias schemas have no per-name file.** A surface
+alias ([core-ir §2.3](./core-ir.md#23-op))
+has no IR class — its builder routes to a kinded target Op. An
+Op declares its aliases on its class with `register_op(..., aliases=...)`.
+Example: `Binary` in `ir/hir/math/binary.py` declares the HIR math sugar names
+`add` / `sub` / `cmp_eq` / …. `Unary` in `ir/hir/math/unary.py` declares
+`neg` / ….
 
-The `.pyi` stubs reflect the dialect registry, including exported types and
-nested namespaces. After changing registrations, regenerate them with
-`python -m tilefoundry.dsl regen`.
+**Rule 1b — tag-dispatched IR classes.** Some Op classes fold many surface names through a
+`kind` attribute. `Binary` / `Unary` /
+`Reduce` are examples. Each such class lives in its own file
+(`ir/hir/math/binary.py` / `ir/hir/math/unary.py` /
+`ir/tir/arith.py` / `ir/tir/reduce.py`). This does not contradict
+Rule 1. "One Op = one file" means **one IR class** per file. Aliases
+are not IR classes, so they go through Rule 1a.
 
-A plugin's import is its registration boundary. Its package root exports target
-values and imports every module that registers operations or implementations.
-Hardware TOML, templates, runtime headers and `docs/spec/*.md` are package data;
-core locates plugin resources through `importlib.resources`, without repository
-path fallbacks. The distribution bundles core and the in-tree plugin packages
-in one wheel; plugin packages are not distributed as separate wheels.
+**Rule 1c — target-specific code lives in a plugin package.** A backend lives
+under `targets/<vendor>/tilefoundry_<vendor>/<name>/`.
+Its internal paths preserve the core categories: `target/`, `analysis/`,
+`ir/hir/`, `ir/tir/`, `codegen/`, `passes/` and `schedule/` (the
+target's candidate pairings, registered through `interfaces/schedule/`). A target
+registers its other rules in the files of the nodes that own them, through the
+registries of `interfaces/`. Target-owned IR
+nodes nest as `ir/{dialect}/{category}/<name>.py` within that package;
+target-neutral abstractions stay in core at `ir/{dialect}/{category}/`. A
+target-specific rule for a target-neutral Op follows the same dialect and
+category path, without redefining the Op class.
+The backend-bound construction stays in TIR. HIR is the checking reference
+side. An instruction name in that reference would make two
+targets require different HIR references. `codegen/` and `runtime/` are
+**target-first**: their primary axis is the target. Each tree follows its own
+primary axis. Packaging, entry points and package
+resources of a plugin follow [target §1.3](./target.md#13-target-loading-and-extensions).
+
+**Rule 1d — a single carrier may be its category.** An IR category can consist
+of one carrier operation named for that category. Then the operation MAY live
+directly at `ir/<hir|tir>/<category>.py` instead of the redundant
+`ir/<hir|tir>/<category>/<category>.py`. It MUST declare its dialect and category
+explicitly. `ScheduleOp` is this exception: it lives in `ir/hir/schedule.py` and
+registers as dialect `tf`, category `schedule`.
+
+**Rule 2 — one (node, target) codegen = one file.** Each handler
+lives at `<target package>/codegen/tir/<category>/<name>.py`. Stmt emitters,
+Expr-Op emitters, and tag-dispatched (`arith`, `reduce`) emitters
+each get their own file. HIR skeleton emission is the sole exception to the
+TIR input rule. Its handler lives at `<target package>/codegen/hir/function.py`.
+Its handler MUST NOT emit HIR operation bodies.
+
+**Rule 3 — what an IR-class file contains:**
+
+- **HIR Op file** (`ir/hir/<cat>/<name>.py`): Op class + the four rules every `tf` Op
+  has ([develop Functions](../develop.md#functions)).
+  The rules are `@typeinfer.register(Op)`, `@evaluator.register(Op)`,
+  `@cost.register(Op)` and an access relation (`access.register_relation(Op)`).
+  When the Op is a view, the file also has `access.register_alias(Op)`. The Op
+  file imports the interface packages (`from tilefoundry.interfaces import typeinfer`).
+  The Op's own file holds the evaluator of the Op.
+- **TIR effect Op file** (`ir/tir/<cat>/<name>.py`): Op class +
+  `@typeinfer.register(Op)` (returning `TupleType.Void`) + an access relation +
+  `@verify.register(Op)`, and `@evaluator.register(Op)` when a schedule can
+  select the Op. The verify rule keys on the Op class
+  even though the invocation is an `Evaluate(op, args)` Stmt — see
+  [visitor-registry §5](./visitor-registry.md#5-instance-2--verify).
+- **TIR-owned Expr Op file** (`ir/tir/memory/{alloc_tensor,ptr_of,memory_span,tensor_view}.py`,
+  …): Op class + `@typeinfer.register(Op)` + `@cost.register(Op)`
+  (if any). Call-position constraints are checked by the enclosing Stmt's
+  `@verify.register`.
+
+The file of an Op registers its per-instance flops and bytes. No target package
+registers them. The work an operation asks for follows from its own semantics
+and operand types on every backend.
+
+**Rule 4 — what a target codegen file contains:** the `codegen.register`
+declaration naming that target, `Role.EMIT`, and that op / stmt class
+([visitor-registry §6](./visitor-registry.md#6-instance-3--codegen)), and
+nothing else. A target's calling convention lives in that target's `abi.py`, not in a
+per-node file. The convention states how the target declares a parameter and
+how a caller passes one.
+
+**Rule 5 — `<category>/__init__.py` re-export rules:** real Op submodules are
+re-exported; user imports go through [parser §2](./parser.md#2-syntax-and-rules).
+
+**Rule 6 — one pass = one file.** A pass class lives in
+`passes/transforms/<pass_name>.py`; internal visitors / mutators stay in that file.
+
+**Rule 7 — what template files contain.** A `templates/*.j2` under `codegen/` or a target's `codegen/`
+carry boilerplate assembly only; emitters live in Python walkers.
+
+Shared launch descriptors belong to `ir/tir/launch.py`; target-specific launch
+attributes live in their target package. A target package's `codegen/` consumes
+TIR; its `hir/` holds only the skeleton emission of an HIR `Function`.
+
+The internal file layout of the cross-cutting packages (`ir/pattern/`,
+`ir/clause/`, `dispatch/`, `services/`, `interfaces/`, `dump/`) is not a per-Op
+contract.
+
+These rules give two agents that work on different `(node, target)` pairs
+disjoint files; a cross-cutting change stays in its owning directory.
+
+## 3. Imports and exports
+
+| Rule | Statement | Checker |
+|---|---|---|
+| C1 | No import inside a function. A heavy third-party module is loaded lazily through `tilefoundry.utils.lazy`. | ruff `PLC0415` |
+| C2 | The package import graph is acyclic and obeys the layer table of [§1](#1-source-tree). The module import graph within one directory is acyclic. | import-linter: the `layers` contract and the whole-graph contract in `scripts/importlinter_acyclic.py` |
+| C3 | A module other than `__init__.py` has a literal `__all__`; an `__init__.py` only re-exports and writes no `__all__` ([§3](#3-imports-and-exports)). | `scripts/code_organization_lint.py` |
+| C10 | A module does not rebind a namespace it imports. No parameter, local, loop or `with`/`except` target, function or class definition, or module-level assignment takes its name. | `scripts/code_organization_lint.py` |
+| C11 | Imports take the forms of [§3](#3-imports-and-exports). | `scripts/code_organization_lint.py` |
+
+- Every module other than `__init__.py` has a literal `__all__`; it is the module's export
+  list. An `__init__.py` holds only its docstring and `from` imports, and the names it
+  imports are the package's exports, so it writes no `__all__`.
+- Within one directory: `from .module import Name`, with `Name` in `module.__all__`.
+- Across directories a module imports a package, or a module the package
+  exports, as a namespace and reaches its members through it:
+  `from tilefoundry.ir import types`, then `types.TensorType`. Importing a name
+  from another directory (`from tilefoundry.ir.types import TensorType`) is never
+  done. A package exports one of its own modules by `from . import mod` in its
+  `__init__.py`.
+- A module never imports its own package or an ancestor package, including a
+  module placed directly in an ancestor package's directory. It may import a
+  subpackage or an exported module of an ancestor as a namespace
+  (`from tilefoundry.ir import pattern`), never a name the ancestor re-exports.
+- An `__init__.py` holds only a docstring and `from .x import Name` lines whose `x`
+  is a module or subpackage of its own directory.
+- Imports use `from ... import ...`; `import tilefoundry.x` is not used.
+- Each member reached through a namespace (`typeinfer.register`, `cpu.Target`) is
+  exported by that package's `__init__.py` or listed in that module's `__all__`.
+  Deeper levels (`ir.utils.leaves_of`) are not constrained further.
+  A module that provides members through a module-level `__getattr__` (`tf`, `T`) is exempt.
+- A user entry point is a package whose `__init__.py` re-exports names of other
+  directories: the root `tilefoundry` and `tilefoundry.dsl`. Its own C3 and C11
+  findings carry a per-file ignore, and any module may import names, or `*`,
+  from it, as user programs do. It keeps a literal `__all__`, which states what
+  `import *` brings in.
+- Third-party imports are outside this section.
+
+| Visibility | Written as | Usable from |
+|---|---|---|
+| Module-private | Not in the module's `__all__` | The same file |
+| Package-internal | In the module's `__all__`, not imported by the package's `__init__.py` | The modules of the same directory |
+| Public | Imported by the package's `__init__.py` | Modules of other directories, subject to C2 |
+
+Every package re-exports its public names by importing them in its
+`__init__.py`. Other directories import only from the package
+([§3](#3-imports-and-exports)).
+
+Re-exporting through `__init__.py` is safe under C2 and this section together.
+Python runs every ancestor `__init__.py` before a submodule. So an ancestor is
+half initialized while its submodule loads. The submodule cannot import it. A
+package's `__init__.py` loads only lower layers. Lower layers finish first.
+
+`ir/pattern/` MUST NOT import `inspection/`, not even inside a function. A failed
+match answers with the matcher's `Refusal`. The consumer that reports it
+turns that data into text with `PatternPrinter.refusal`. `inspection/` may
+import `ir/pattern/`; the reverse edge does not exist. Likewise target-owned TIR
+atoms never import `inspection/`. An atom is a `Printable` from `ir/core/`. A
+printer hands itself to `atom.print(printer, ctx)`. The printer does not
+import an atom class.
+
+A cycle is broken according to its cause:
+
+| Cause | Fix |
+|---|---|
+| An import serves only a type annotation | Quote the annotation and drop the import |
+| A catch-all module joins several concepts and becomes a hub | Split it by concept |
+| A function of a lower-layer class uses a higher-layer concept | Move the function to the higher layer; the lower layer keeps the data |
+| A lower layer must call an implementation that lives higher | Call it through `services`. Declare the service function on row 1. The implementing package registers its implementation at import. `bootstrap` imports that package. |
+| A package spans two rows | Split the package by row |
+
+## 4. Checkers
+
+These rules bind every Python module under `src/tilefoundry/` and
+`targets/<vendor>/tilefoundry_<vendor>/`, except `src/tilefoundry/orchestrator/`
+and the `models/` trees. A rule exists only where a checker enforces it; a
+convention no tool can check is not listed. No source line carries a tool
+directive: every exception is written in `pyproject.toml`
+([§4](#4-checkers)). The same scope binds S1–S11 and C4–C6 of
+[develop §5](../develop.md#5-principles).
+
+The [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
+is the reference for anything the rules below leave open. It is not a rule
+itself, because conformance to the whole guide cannot be checked. This spec
+overrides the guide in three places. C3 replaces "import modules only" and "no
+relative imports". C3 visibility and C4 replace the `_` prefix for internal
+names.
+
+| Rule | Statement | Checker |
+|---|---|---|
+| C8 | No comment is a tool directive (`noqa`, `type:`, `pragma:`, `ruff:`, `pylint:`, `pyright:`, `mypy:`, `fmt:`, `isort:`, `hygiene:`). | `scripts/comment_hygiene_lint.py` |
+| C9 | Every module and package has a docstring. | ruff `D100`, `D104` |
+
+Every rule applies to every Python file of the repository. An exception is a
+path glob and the rule codes it ignores. Write it only in `pyproject.toml`, in the
+section of the tool that checks the rule. The sections are `[tool.ruff.lint.per-file-ignores]`
+(and `pep8-naming` for S10), `[tool.code_organization.per-file-ignores]`,
+`[tool.comment_hygiene]` (`exempt`), and `[tool.importlinter]`. Tests and
+scripts are not imported as library code, so of the rules this tool checks
+only C10 and C11 bind them. `.pre-commit-config.yaml` declares the hooks and
+carries no rule arguments.

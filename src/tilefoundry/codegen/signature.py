@@ -11,12 +11,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tilefoundry.ir.core.module import Module
-from tilefoundry.ir.types import TensorType
-from tilefoundry.ir.types.dim import DimVar
-from tilefoundry.target import Target
-from tilefoundry.target.facts import TopologyFacts
-from tilefoundry.visitor_registry.registries import Role, codegen_registry, spelled
+from tilefoundry import dispatch
+from tilefoundry import target as tilefoundry_target
+from tilefoundry.ir import core, expr, types
+
+from .registry import Role, registry
 
 
 @dataclass(frozen=True)
@@ -33,7 +32,7 @@ class TensorSignature(Signature):
     """
 
     name: str
-    type: TensorType
+    type: types.TensorType
 
     @property
     def dynamic_axes(self) -> tuple[int, ...]:
@@ -42,7 +41,7 @@ class TensorSignature(Signature):
         A static extent is a compile-time constant on both sides of the call,
         so only these axes cost the convention anything.
         """
-        return tuple(axis for axis, dim in enumerate(self.type.shape) if isinstance(dim, DimVar))
+        return tuple(axis for axis, dim in enumerate(self.type.shape) if isinstance(dim, expr.DimVar))
 
     def extent_name(self, axis: int) -> str:
         """What a declaration calls this tensor's extent along *axis*.
@@ -54,15 +53,15 @@ class TensorSignature(Signature):
 
 
 @dataclass(frozen=True)
-class ProgramIdSignature(Signature):
-    """The id of one topology level, told to a program that cannot read it."""
+class UnitIdSignature(Signature):
+    """The unit id of one topology, told to a program that cannot read it."""
 
     name: str
-    topology_level: str
+    topology: str
 
 
 @dataclass(frozen=True)
-class ProgramMetaSignature(Signature):
+class PlacementSignature(Signature):
     """The block of ids a kernel hands to the runtime it was compiled against."""
 
     name: str
@@ -81,11 +80,6 @@ class TupleSignature(Signature):
     """The C++ side of a ``TupleType``: its fields, in order."""
 
     fields: tuple[Signature, ...] = ()
-
-
-@dataclass(frozen=True)
-class UnitSignature(Signature):
-    """The C++ side of ``UnitType``: nothing is passed."""
 
 
 @dataclass(frozen=True)
@@ -139,28 +133,28 @@ Dynamic shared memory remains because its per-Launch value crosses the launcher 
 def tensor_signature_of(var) -> TensorSignature:
     """The C++ side of one declared parameter ``Var``."""
     ty = var.type
-    assert isinstance(ty, TensorType), (
+    assert isinstance(ty, types.TensorType), (
         f"param {var.name!r} must be TensorType, got {type(ty).__name__}"
     )
     return TensorSignature(name=var.name, type=ty)
 
 
-def program_id_params(module: Module, target: Target) -> tuple[ProgramIdSignature, ...]:
-    """One id per level of *module*'s program whose ids *target* states.
+def unit_id_params(module: core.Module, target: tilefoundry_target.Target) -> tuple[UnitIdSignature, ...]:
+    """One unit id per topology of *module*'s program whose ids *target* states.
 
-    A level the target states has no register the device can read, so its id
+    A topology the target states has no register the device can read, so its id
     has to arrive with the call. This is the one place the question is asked,
     so a host entry and the launcher it calls cannot answer it differently.
     """
     stated = {
-        topology_level.name
-        for topology_level in target.get_facts(TopologyFacts).topologies
-        if topology_level.from_target
+        topology.name
+        for topology in target.get_facts(tilefoundry_target.TopologyFacts).topologies
+        if topology.from_target
     }
     return tuple(
-        ProgramIdSignature(
-            name=f"tilefoundry_{topology.name}_program_id",
-            topology_level=topology.name,
+        UnitIdSignature(
+            name=f"tilefoundry_{topology.name}_unit_id",
+            topology=topology.name,
         )
         for topology in module.effective_topologies()
         if topology.name in stated
@@ -170,9 +164,9 @@ def program_id_params(module: Module, target: Target) -> tuple[ProgramIdSignatur
 def called_as(
     fn,
     symbol: str,
-    program_ids: tuple[ProgramIdSignature, ...] = (),
+    unit_ids: tuple[UnitIdSignature, ...] = (),
     *,
-    target: Target,
+    target: tilefoundry_target.Target,
     params=None,
 ) -> CallableSignature:
     """How *fn* is called, as *fn*'s own target states it.
@@ -183,28 +177,27 @@ def called_as(
     declares no output parameters; *params* are the arguments its Launch binds.
     """
     key = (type(target), Role.CALLEE, type(fn))
-    convention = codegen_registry.lookup(key)
+    convention = registry.get(key, None)
     if convention is None:
         raise RuntimeError(
-            f"codegen: nothing registered for {spelled(key)}, so nothing states "
+            f"codegen: nothing registered for {dispatch.spelled(key)}, so nothing states "
             f"how {fn.name!r} is called"
         )
     if params is None:
-        return convention(fn, symbol, program_ids)
-    return convention(fn, symbol, program_ids, params)
+        return convention(fn, symbol, unit_ids)
+    return convention(fn, symbol, unit_ids, params)
 
 
 __all__ = [
     "LAUNCH_ABI",
     "CallableSignature",
     "LaunchSignature",
-    "ProgramIdSignature",
-    "ProgramMetaSignature",
+    "PlacementSignature",
     "Signature",
     "TensorSignature",
     "TupleSignature",
-    "UnitSignature",
+    "UnitIdSignature",
     "called_as",
-    "program_id_params",
     "tensor_signature_of",
+    "unit_id_params",
 ]

@@ -1,19 +1,18 @@
 # TileFoundry Spec — Codegen
 
-Codegen turns verified, lowered `tir.PrimFunction`s into a loadable artifact.
-It owns the whole producer side of the build: emitting per-target source,
-assembling each target's translation unit, and linking those units into one
-host-callable shared library. Loading that artifact and exposing it as a
-`RuntimeModule` is owned by [runtime](./runtime.md).
+Codegen turns verified, lowered `core.PrimFunction`s into a loadable artifact.
+It emits per-target source. It assembles the translation unit of each target.
+It links the units into one host-callable shared library.
+[runtime](./runtime.md) owns the loading of that artifact as a `runtime.Module`.
 
 ```mermaid
 flowchart LR
-    TIR["verified <b>tir.PrimFunction</b>s"]
+    TIR["verified <b>core.PrimFunction</b>s"]
     Emit["Target-resolved <b>LinkableModule</b>"]
     LM["<b>LinkableModule</b><br/>(per target)"]
     Link["<b>link</b>"]
     Linked["<b>LinkedModule</b><br/>artifact + metadata"]
-    RM["<b>RuntimeModule</b><br/>(see runtime)"]
+    RM["<b>runtime.Module</b><br/>(see runtime)"]
 
     TIR --> Emit --> LM --> Link --> Linked
     Linked -. runtime load .-> RM
@@ -25,24 +24,21 @@ flowchart LR
   enter codegen only with `emit="skeleton"`; HIR Ops are not emitted as bodies.
   Full emission encountering HIR reports its path and requires skeleton mode
   or prior lowering.
-- `CodegenOptions.emit` is `"full"` (default) or `"skeleton"` and lives in the
-  compile-wide `CodegenContext`. Emitters read it through
+- `codegen.Options.emit` is `"full"` (default) or `"skeleton"` and lives in the
+  compile-wide `codegen.Context`. Emitters read it through
   `ctx.codegen_context.options`; a missing compile context is an error.
   Skeleton emission retains callable signatures and replaces body statements
   with editable placeholders; target packages own their wrapper conventions.
-- Program emission and linking are owned by [§4.3](#43-linkedmodule);
-  runtime compilation entry points and loading are owned by
-  [runtime §1.6](./runtime.md#16-compilepy).
 - A module's functions are grouped by equal Target values in source order. Each
   group is emitted by the exact Target's resolved implementation into one
   `LinkableModule`.
 - The link step compiles every `LinkableModule` with its own toolchain and
-  links them into one `LinkedModule` — a host-callable shared library plus the
-  host-visible metadata the loader needs.
-- Codegen does not run passes, does not load or launch device code, and does
-  not own the user-facing entry points (`compile` / `build` / `jit`).
+  links them into one `LinkedModule` ([§4.3](#43-linkedmodule)).
+- Codegen does not run passes. Codegen does not load or launch device code.
+  [runtime §1.6](./runtime.md#16-compiler) owns the user-facing entry points
+  (`compile` / `build` / `jit`). Codegen does not own them.
 - **Host / device boundary.** A host unit invokes device code through its
-  exported C ABI and MUST NOT depend on device-only types. The target-owned
+  exported C ABI. A host unit MUST NOT depend on device-only types. The target-owned
   launcher reports refused launches to the host; no exception crosses that ABI.
 
 Target packages own generator behavior, runtime type mappings and device
@@ -65,7 +61,7 @@ class LinkableModule:
     emits: ClassVar[frozenset[EmitGranularity]] = frozenset({"full"})
 
     @classmethod
-    def create(cls, target: Target, owner: Module, functions, ctx) -> LinkableModule: ...
+    def create(cls, target: Target, owner: core.Module, functions, ctx) -> LinkableModule: ...
 ```
 
 - constraints:
@@ -79,35 +75,31 @@ class LinkableModule:
     naming the Target and requested granularity when unsupported. The CPU
     factory supports `"full"` and `"skeleton"`; device factories declare their
     supported granularities.
-  - CPU MUST bind `EmitContext` to `CpuCodegenContext` and `LinkableModule` to
+  - CPU MUST bind `EmitContext` to `cpu.Context` and `LinkableModule` to
     `HostLinkableModule`. Device packages bind their own implementations.
     Bindings select classes, never strings.
   - A factory writes each function twice: once as the declaration a caller sees,
     without entering the body, and once as the definition, by walking it.
-  - A second unequal device Target group MUST fail before any factory emits;
-    multiple device architectures in one linked artifact are unsupported.
+  - A second unequal device Target group MUST fail before any factory emits.
+    One linked artifact supports one device architecture only.
   - EmitContext and Linkable/Linked products MAY be subclassed through bindings.
-    The compile-wide `CodegenContext` and `LinkableFunction` have no resolution
+    The compile-wide `codegen.Context` and `LinkableFunction` have no resolution
     hook in this interface.
 
 ### 2.2 Per-Op handler registry
 
 ```python
-def handler(call: Call, ctx: CodegenContext) -> None: ...
+def handler(call: Call, ctx: EmitContext) -> None: ...
 ```
 
-- constraints:
-  - a handler is registered inside a concrete generator against its own target
-    ([visitor-registry §6](./visitor-registry.md#6-instance-3--codegen));
-    dispatch (matching `Evaluate` and selecting the handler) is owned by
-    visitor-registry.
+A handler is registered inside a concrete generator against its own target;
+dispatch is owned by
+[visitor-registry §6](./visitor-registry.md#6-instance-3--codegen). A handler
+receives the `Call` (the wrapped Op inside `Evaluate`) and an `EmitContext`.
+A handler MUST emit through `ctx.emit(...)`. Raw `print` and direct file writes
+are prohibited.
 
-Dispatch is owned by [visitor-registry §6](./visitor-registry.md#6-instance-3--codegen). A handler
-receives the `Call` (the wrapped Op inside `Evaluate`) plus a `CodegenContext`,
-and MUST emit through `ctx.emit(...)`; raw `print` / direct file writes are
-prohibited.
-
-### 2.3 `CodegenContext`
+### 2.3 `EmitContext`
 
 ```python
 class EmitContext:
@@ -138,15 +130,15 @@ class EmitContext:
     def local_extent(self, signature, axis: int) -> str: ...
 
 
-class CpuCodegenContext(EmitContext):
+class Context(EmitContext):  # codegen.cpu.Context
     """A compile writing the host unit: the shared context plus what a tensor is here."""
 ```
 
 - constraints:
-  - One context spans one whole compile rather than one translation unit: the
-    symbol table it carries is read by every emitter, and the boundary of the
-    unit being written is drawn by `capture`. There MUST NOT be a second
-    per-unit context object.
+  - One context spans one whole compile, not one translation unit. Every
+    emitter reads the symbol table of the context. `capture` draws the boundary
+    of the unit being written. There MUST NOT be a second per-unit context
+    object.
   - `signature_of` answers from `symbols` ([§4.4](#44-signatures)) and from
     nowhere else; it MUST raise when the function has no row there.
   - `emit_node` dispatches `Evaluate(op, args)` by the wrapped Op class; all
@@ -161,25 +153,22 @@ class CpuCodegenContext(EmitContext):
     otherwise core uses its own statement visitor or reports a missing handler
     naming the node type and Target. Target-specific scalar calls use the same
     registry.
-  - `exported` is set while a parameter list another translation unit will read
-    is being written. A target whose types are its own MUST answer with what
-    plain C states while it is set, because that is all the reading unit can
-    spell.
-  - `local_value` and `local_extent` are what the writing scope calls the value
-    and the extent it passes; a scope that holds something richer than a plain
-    parameter — a host entry holding a runtime tensor — states so by overriding
-    them. They are the only place a caller's own vocabulary enters a call.
-  - A target subclass owns the type strings and hardware counters only it can
-    state; a handler MUST reach them through the context rather than reading
-    the IR for them. Other helpers MAY be added per target.
+  - `exported` is set while codegen writes a parameter list that another
+    translation unit reads. While it is set, a target with its own types MUST
+    answer with what plain C states. The reading unit can spell only plain C.
+  - `local_value` and `local_extent` name the value and the extent that the
+    writing scope passes. A scope that holds more than a plain parameter
+    overrides them. A host entry that holds a runtime tensor is an example. They
+    are the only place where a caller's own vocabulary enters a call.
+  - A target subclass owns the type strings and hardware counters that only it
+    can state. A handler MUST reach them through the context. A handler MUST NOT
+    read the IR for them. Other helpers MAY be added per target.
 
 ### 2.4 Effect Op dispatch
 
-Effect Ops such as `Copy` and `Fill` appear in Stmt
-position as `Evaluate(op, args)` rather than as Stmt subclasses. The
-walker matches `Evaluate` and dispatches on `type(callable)` through
-the handler registry. Handlers stay small; the runtime function they
-call carries the semantic load.
+Effect Ops such as `Copy` and `Fill` appear in Stmt position as
+`Evaluate(op, args)`. The walker dispatches on `type(callable)` through the
+handler registry.
 
 ## 3. Runtime-owned op dispatch
 
@@ -192,8 +181,6 @@ it MUST NOT select a target's runtime implementation tier.
 ### 4.1 `LinkableFunction`
 
 Defined in `codegen/linkable_function.py`.
-
-One lowered function's pre-link source, in both of its positions.
 
 ```python
 class LinkableFunction:
@@ -211,15 +198,13 @@ class LinkableFunction:
 ```
 
 - constraints:
-  - `declaration` and `definition` MUST both be written from the one
-    `CallableSignature` ([§4.4](#44-signatures)) that the compile settled for
-    this function, so the two cannot state different parameters.
+  - `declaration` and `definition` MUST both come from the one
+    `CallableSignature` ([§4.4](#44-signatures)) of this function. The compile
+    settles that signature. Thus the two cannot state different parameters.
 
 ### 4.2 `LinkableModule`
 
 Defined in `codegen/linkable_module.py`.
-
-One target's pre-link translation unit.
 
 ```python
 class LinkableModule:
@@ -237,6 +222,7 @@ class LinkableModule:
     preamble: str
     functions: tuple[LinkableFunction, ...] = field(default_factory=tuple)
 
+    @property
     def source(self) -> str: ...
 ```
 
@@ -244,19 +230,21 @@ class LinkableModule:
   - `target` MUST be the generator/linker backend label, never an external
     Target registration name.
   - `language` MUST be the source-language extension; host units use `cpp`.
+  - `functions` MUST list the module's constituent `LinkableFunction`s, in
+    emission order.
   - `LinkableModule` MAY be subclassed to override `link(project)`. The default
     implementation MUST add its source to the shared project as
     `<target>_<index>.<language>`. `HostLinkableModule.link` MUST name its output
     `host.cpp`. Backend subclasses
     MUST own their language, compiler options, and runtime include paths.
-  - MUST list the module's constituent `LinkableFunction`s, in emission order.
-  - `preamble` MUST carry what the unit states outside any function: includes,
-    macros, unit-level template specializations, and device state emitted only
-    where a function used it. It is a field because it is settled only once
-    every function of the unit has been walked.
-  - `source` is a read-only property and MUST be the only place a translation
-    unit is assembled: the preamble, then every declaration, then every
-    definition. A generator MUST NOT emit the unit a second time alongside
+  - `preamble` MUST carry what the unit states outside any function. This is
+    includes, macros, unit-level template specializations, and device state.
+    It MUST carry device state only where a function uses it. It is a
+    field because codegen settles it only after it walks every function of the
+    unit.
+  - `source` is a read-only property. It MUST be the only place that
+    assembles a translation unit. It assembles the preamble, then every
+    declaration, then every definition. A generator MUST NOT emit the unit a second time alongside
     `functions`.
 
 A `LinkableModule` is a build artifact, not a runtime object and not a
@@ -298,20 +286,19 @@ class LinkedModule:
 - constraints:
   - `LinkedFunction.name` MUST be the dotted registration name;
     `signature` MUST retain the host C++ calling convention and its C++ name
-    ([§4.4](#44-signatures)). `link_function` creates this pair from a resolved `FunctionSymbol`.
-  - `LinkedModule.functions` MUST list all CPU hosts on the Module's call paths,
-    with the `Module.entry` host first when present; the loader binds the first
-    ([runtime §1.4](./runtime.md#14-runtimeloaderpy)).
+    ([§4.4](#44-signatures)). `LinkedFunction.create` builds this pair from a resolved `FunctionSymbol`.
+  - `LinkedModule.functions` MUST list all CPU hosts on the Module's call paths.
+    It MUST put the `Module.entry` host first when present. The loader binds the
+    first host ([runtime §1.4](./runtime.md#14-runtimeloaderpy)).
   - MUST carry the assembled host + device source — the diagnostic source the
-    runtime exposes as `RuntimeModule.source` ([runtime](./runtime.md)).
+    runtime exposes as `runtime.Module.source` ([runtime](./runtime.md)).
 
-`codegen/link_function.py` retains the per-function export helper;
 `codegen/link_module.py` exposes the whole-program and translation-unit entries:
 
 ```python
 def link_program(
-    mod: Module, *, workdir: str | Path,
-    options: CodegenOptions = CodegenOptions(),
+    mod: core.Module, *, workdir: str | Path,
+    options: Options = Options(),
 ) -> LinkedModule: ...
 
 
@@ -319,9 +306,6 @@ def link_modules(
     modules: tuple[LinkableModule, ...], *, workdir: str | Path,
     lib_name: str, functions: tuple[LinkedFunction, ...], host: Target, host_cxx: str = "g++",
 ) -> LinkedModule: ...
-
-
-def link_function(symbol: FunctionSymbol) -> LinkedFunction: ...
 
 
 class CMakeProject:
@@ -334,44 +318,38 @@ class CMakeProject:
 ```
 
 - constraints:
-  - `link_program` MUST emit one `LinkableModule` per device context group and
-    combine all selected CPU entries into one host group and one `host.cpp`.
-    Every group MUST use the same emission callback shape.
+  - `link_program` MUST emit one `LinkableModule` per device context group.
+    It MUST combine all selected CPU entries into one host group and
+    one `host.cpp`.
   - `link_modules` MUST create one `CMakeProject`, invoke each module's
     `link(project)`, then call `host.resolve(LinkedModule, project, functions)`.
-    The default `LinkedModule.create` MUST call `project.build(functions)`.
-    It MUST NOT select a
-    backend's toolchain by Target type. `link_function` retains per-export
-    metadata construction as the default `LinkedFunction.create`, reached through
-    the entry Target's `resolve(LinkedFunction, symbol)`.
+    The default `LinkedModule.create` MUST call `project.build(functions)`; it
+    MUST NOT select a backend's toolchain by Target type. Per-export metadata
+    comes from the entry Target's `resolve(LinkedFunction, symbol)`.
   - `CMakeProject` MUST write unique source names, collect enabled languages and
     include directories, and append target-owned CMake commands. Its `sources`
     mapping MUST preserve source insertion order. Reusing a source name MUST
     fail rather than overwrite the previous unit.
   - Core MUST assemble one CMake project and run one configure/build sequence.
     Compiler launcher settings such as ccache MUST remain effective. Backend
-    `LinkableModule` subclasses own compiler flags and include directories;
-    the resolution path MUST use class implementations, not callback fields.
+    `LinkableModule` subclasses own compiler flags and include directories.
   - Each target MUST directly include its packaged runtime header. Runtime
     include directories MUST be located through `importlib.resources`.
 
 `link_program` emits and links all CPU hosts on the Module's call paths without
 loading, placing the `Module.entry` host first when present, with launcher
 declarations deduplicated. Sources are written directly in `workdir`; the
-library is `workdir/build/lib<root Module name>.so`. The link step compiles each
-source unit with its own toolchain and links the units into one library.
-`LinkedModule` is consumed by the runtime loader ([runtime](./runtime.md));
-the concrete compiler commands are an implementation detail and not part of
-the contract. `build()` chooses a fresh
-work directory ([runtime §1.6](./runtime.md#16-compilepy)); the scaffold command
-chooses its output directory ([cli](./cli.md#scaffold)).
+library is `workdir/build/lib<root Module name>.so`. The concrete compiler
+commands are not part of the contract. `build()` chooses a fresh work directory
+([runtime §1.6](./runtime.md#16-compiler)); the scaffold command chooses its
+output directory ([cli](./cli.md#scaffold)).
 
 ### 4.4 Signatures
 
 A signature is what one IR `Type` becomes once its function is compiled to
-C++. The two layers differ: an IR function returns a value, where a C++ entry
-writes into trailing parameters, and a call may carry ids the IR never
-declared. So codegen states the C++ side as its own family, mirroring
+C++. The two layers differ. An IR function returns a value, but a C++ entry
+writes into trailing parameters. A call may carry ids that the IR never
+declares. So codegen states the C++ side as its own family, which mirrors
 `Type` ([types §7](./types.md#7-callabletype)).
 
 ```python
@@ -387,13 +365,13 @@ class TensorSignature(Signature):
     @property
     def dynamic_axes(self) -> tuple[int, ...]: ...
 
-class ProgramIdSignature(Signature):
-    """The id of one topology level, told to a program that cannot read it."""
+class UnitIdSignature(Signature):
+    """The unit id of one topology, told to a program that cannot read it."""
 
     name: str
-    topology_level: str
+    topology: str
 
-class ProgramMetaSignature(Signature):
+class PlacementSignature(Signature):
     """The block of ids a kernel hands to the runtime it was compiled against."""
 
     name: str
@@ -408,9 +386,6 @@ class TupleSignature(Signature):
     """The C++ side of a `TupleType`."""
 
     fields: tuple[Signature, ...] = ()
-
-class UnitSignature(Signature):
-    """The C++ side of `UnitType`: nothing is passed."""
 
 class CallableSignature(Signature):
     """One calling convention of one IR function."""
@@ -428,14 +403,13 @@ class CallableSignature(Signature):
     `len(params) - output_count`; `input_params` / `output_params` are the
     corresponding slices; `all_params` is `leading + params + trailing`, the
     order the C++ declaration lists.
-  - a `TensorSignature` reuses the IR type system instead of restating it: a
-    dynamic dim is whatever `type.shape` carries (e.g. a `DimVar`), and there
-    is no separate dynamic-dim sentinel. `dynamic_axes` are the axes it carries
+  - A `TensorSignature` reuses the IR type system. A dynamic dim is whatever
+    `type.shape` carries (e.g. a `DimVar`). There is no separate dynamic-dim
+    sentinel. `dynamic_axes` are the axes it carries
     as a `DimVar`, and only those extents travel with the pointer.
-  - a program id, a program-meta block and a launch argument have no IR
-    counterpart on purpose: those parameters do not exist in the IR at all,
-    which is what makes them hidden. Each is its own class, so whoever writes
-    one out dispatches on the type instead of reading the name.
+  - a unit id, a placement block and a launch argument have no IR
+    counterpart: they are hidden parameters. Each is its own class, so whoever
+    writes one out dispatches on the type instead of reading the name.
   - one compiled function has three C++ conventions — the host entry, the
     launcher and the device kernel — and they differ only in `leading` and
     `trailing`. They MUST be three `CallableSignature` values; the class MUST
@@ -456,59 +430,75 @@ class CallableSignature(Signature):
   - `export_name(root, fn)` MUST join this same path with dots. For each HIR
     call path it equals `<root name>.<call path>`.
   - function paths reuse the IR definition traversal
-    ([core-ir §1](./core-ir.md#1-module)). This
-    traversal emits each definition once using its first DFS call path,
-    including index segments. These naming functions live in
-    `codegen/context_builder.py`, which produces FunctionSymbol
+    ([core-ir §1](./core-ir.md#1-module)): each definition is visited once at
+    its first DFS call path, including index segments. These naming functions
+    live in `codegen/context_builder.py`, which produces `FunctionSymbol`
     identities. Target conventions receive the resolved symbol and target;
     they MAY append target-owned suffixes but MUST NOT reconstruct paths.
     CPU functions use the mangled root.
-  - parameters codegen inserts (`tilefoundry_meta`,
-    `tilefoundry_<level>_program_id`) and unit-owned state MUST carry the
+  - parameters codegen inserts (`tilefoundry_placement`,
+    `tilefoundry_<topology>_unit_id`) and unit-owned state MUST carry the
     `tilefoundry_` prefix. Their spellings belong to their respective targets.
   - host wrappers use `export_name(root, fn)` registration names, registering
     through `Function::SetGlobal` with override enabled.
-  - user parameter names are used verbatim. They MUST be C identifiers, MUST
-    NOT be C++ keywords or start with `tilefoundry_`, and MUST NOT collide with
-    another parameter or derived view name (`<name>_tensor`, each dynamic
-    `<name>_shape_<axis>`, or a sharded parameter's `<name>_mesh`). Errors name
+  - User parameter names are used verbatim. They MUST be C identifiers. They
+    MUST NOT be C++ keywords. They MUST NOT start with `tilefoundry_`. They MUST
+    NOT collide with another parameter. They MUST NOT collide with a derived
+    view name (`<name>_tensor`, each dynamic `<name>_shape_<axis>`, or a sharded
+    parameter's `<name>_mesh`). Errors name
     the function path and parameter.
-  - the entry the loader is handed ([§4.3](#43-linkedmodule)) is a fourth
-    value of the same shape: its `name` is the TVM FFI registration name, which
-    the loader combines with the `LinkedFunction`'s `signature` to obtain it,
-    and each `leading` entry is a `ProgramIdSignature` whose `topology_level`
-    names the level whose id the host must supply, because that caller reads
-    the id out of a `Placement` ([shard §5](./shard.md#5-mesh)) instead of writing
-    a C++ declaration.
+  - The entry that the loader receives ([§4.3](#43-linkedmodule)) is a fourth
+    value of the same shape. Its `name` is the TVM FFI registration name. The
+    loader combines it with the `signature` of the `LinkedFunction` to obtain
+    the entry. Each `leading` entry is a `UnitIdSignature`. Its `topology`
+    names the topology whose unit id the host supplies. That caller reads the id
+    out of a `Placement` ([shard §5](./shard.md#5-mesh)). It does not write a
+    C++ declaration.
 
 ```python
-def program_id_params(
-    module: Module, target: Target
-) -> tuple[ProgramIdSignature, ...]:
+def unit_id_params(
+    module: core.Module, target: Target
+) -> tuple[UnitIdSignature, ...]:
     """The ids a call into *module* has to carry for *target* to run it."""
     ...
 
 
-def symbol_table(module: Module, target: Target) -> Mapping[int, CallableSignature]:
-    """What every function in the tree is called by, before anything is emitted."""
-    ...
+class FunctionSymbolTable:
+    """Separate IR and generated-name namespaces shared by every emitter."""
+
+    by_function: Mapping[int, FunctionSymbol]
+
+    @property
+    def callables(self) -> Mapping[int, CallableSignature]:
+        """What every function in the tree is called by, before anything is emitted."""
+        ...
 ```
 
+`build_context(module, options)` in `codegen/context_builder.py` builds the table once
+per compile and holds it as `codegen.Context.symbols`. A `FunctionSymbol` pairs one
+function with its `symbol`, `export_name`, `owner`, `target` and `callable`.
+
 - constraints:
-  - `program_id_params` is the one place that asks which levels supply their
-    own program ids: the levels whose `TopologyFacts` entry is `from_target`
-    ([target §1](./target.md#1-target)), intersected with the levels
-    the module's program names. A level stated that way has no register the
-    device can read, so its id arrives with the call.
-  - `symbol_table` states one `CallableSignature` per function in the tree,
-    keyed by `id(fn)`, so a call site holds its callee and never asks which
-    module the callee lives in. Only device prototypes enter the Launch-target
-    symbol map. Variant identities carry symbol metadata for HIR device bodies;
-    their prototype selects them inside the kernel ([§5](#5-specialization-dispatch)).
-  - a row is what a caller must write and nothing about what an emitter
-    produced. A device function appears as its launcher, because that is
-    the only convention a caller can reach; the kernel's own convention is not
-    in the table.
+  - `unit_id_params` is the one place that asks which topology levels supply
+    their own unit ids. These are the topology levels whose `TopologyFacts`
+    entry is `from_target` ([target §1](./target.md#1-target)). The result keeps
+    only the topology levels that the module's program names. A topology level
+    stated that way has no register that the device can read. Its id arrives
+    with the call.
+  - `FunctionSymbolTable.by_function` holds one `FunctionSymbol` per function
+    in the tree, CPU and device, variants included. `callables` holds the
+    `CallableSignature` of each function. Both are keyed by `id(fn)`. Thus a
+    call site holds its callee and never asks which module the callee lives in. A symbol's
+    `callable` comes from `called_as` with the Target's callee convention.
+    A prototype's variants are selected inside its kernel
+    ([§5](#5-specialization-dispatch)).
+  - A row is what a caller must write. A row holds nothing about what an emitter
+    produced. The `symbols` that an emitter reads through `EmitContext`
+    (`Context.for_group`) hold launcher conventions. A launcher convention
+    (`trailing=LAUNCH_ABI`) exists for each function that a Launch names and
+    whose caller or callee is in the group. It replaces the callee convention. The kernel's own
+    convention is not in the table. `Context.launch_callables` also keeps the
+    launcher signature of each Launch statement.
 
 ## 5. Specialization dispatch
 
@@ -518,11 +508,10 @@ variant runs is decided on the device.
 - constraints:
   - The variants of one prototype MUST agree on launch geometry. A translation
     unit states its program dimensions once for every kernel in it
-    ([target](./target.md)), so variants that disagreed could not share one
-    unit -- and they have nothing else to disagree about that a launch could
-    express.
-  - Because the geometry is one, the host MUST NOT choose between variants: it
-    writes the one call the symbol table names ([§4.4](#44-signatures)). There
+    ([target](./target.md)). Thus variants that disagree on geometry cannot
+    share one unit. A launch can express no other difference between variants.
+  - The geometry is one. The host MUST NOT choose between variants. The host
+    writes the one call that the symbol table names ([§4.4](#44-signatures)). There
     is no host-side chain over N launchers and no per-variant launcher.
   - The prototype's kernel holds every variant as a branch, taken on the extent
     the call already carries -- the parameter the open axis expands into. A

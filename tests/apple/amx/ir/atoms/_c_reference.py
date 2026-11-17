@@ -2,7 +2,7 @@
 
 The original C emulator uses AArch64 scalar/SIMD and FP control assembly, but
 never emits AMX instructions. It is intentionally not a portable C reference.
-Operand encoding and placement below must remain independent of the Evaluator.
+Operand encoding and addresses below must remain independent of the Evaluator.
 """
 
 import ctypes
@@ -16,8 +16,9 @@ from pathlib import Path
 
 import torch
 
-from tilefoundry.evaluator.value import TensorValue, to_torch_dtype
-from tilefoundry.ir.core.param_def import MemoryEffect
+from tilefoundry import core
+from tilefoundry.interfaces import evaluator
+from tilefoundry.ir import expr
 
 ROOT = Path(__file__).resolve().parent
 OP_NAMES = (
@@ -213,7 +214,7 @@ def _relative_bytes(type):
 def _oracle_locations(op, role, type):
     """C-side packing from public relative layouts and named physical selectors.
 
-    Intentionally does not call evaluator/common placements or layout_offsets.
+    Intentionally does not call evaluator/common operand_addresses or layout_offsets.
     """
     bank = op.register_roles[role]
     if bank == "extract_source":
@@ -316,7 +317,7 @@ def _prepare(op, params, types):
     machine = _Machine(op.generation)
     banks = {name: getattr(machine, name) for name in ("x", "y", "z", "memory")}
     banks["lifecycle"] = bytearray(1)
-    placements = {}
+    addresses = {}
     assigned = set()
     for i, (param, type) in enumerate(zip(params, types)):
         bank, locations = _oracle_locations(op, param.name, type)
@@ -324,7 +325,7 @@ def _prepare(op, params, types):
         if op.mnemonic == "CLR" and param.name == "token":
             raw[:] = bytes([1]) * len(raw)
         for address, value in zip(locations, raw, strict=True):
-            if not (param.effect and param.effect & MemoryEffect.READ):
+            if not (param.effect and param.effect & expr.MemoryEffect.READ):
                 continue
             key = (bank, address)
             assert 0 <= address < len(banks[bank]), (op.bindings, param.name, address)
@@ -332,18 +333,18 @@ def _prepare(op, params, types):
             if key not in assigned:
                 banks[bank][address] = value
                 assigned.add(key)
-        placements[param.name] = (bank, locations)
+        addresses[param.name] = (bank, locations)
     args = []
     for param, type in zip(params, types):
-        bank, locations = placements[param.name]
+        bank, locations = addresses[param.name]
         raw = bytearray(banks[bank][address] for address in locations)
         tensor = (
-            torch.frombuffer(raw, dtype=to_torch_dtype(type.dtype)).clone()
+            torch.frombuffer(raw, dtype=evaluator.to_torch_dtype(type.dtype)).clone()
             if raw
-            else torch.empty(0, dtype=to_torch_dtype(type.dtype))
+            else torch.empty(0, dtype=evaluator.to_torch_dtype(type.dtype))
         )
-        args.append(TensorValue(tensor.reshape(tuple(type.shape)), type))
-    return machine, banks, placements, tuple(args)
+        args.append(evaluator.TensorValue(core.ShardTensor(type, tensor.reshape(tuple(type.shape)))))
+    return machine, banks, addresses, tuple(args)
 
 
 def _c_operand(op):

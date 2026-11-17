@@ -10,7 +10,7 @@ this kernel is ``wgmma_a_k_major.py`` instruction for instruction, with
 """
 
 from tilefoundry.dsl import *
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry_nvidia import cuda
 
 M = 64
 N = 32
@@ -21,7 +21,7 @@ STAGES = 2
 
 @module(
     entry="gemm",
-    target=CudaTarget("nvidia.h200_sxm"),
+    target=cuda.Target("nvidia.h200_sxm"),
     topologies=(Topology("cta", 1), Topology("thread", 256)),
 )
 class WGMMA_CP_ASYNC_LOADS:
@@ -42,7 +42,7 @@ class WGMMA_CP_ASYNC_LOADS:
                     acc = tf.zeros(Tensor[(M, N), "f32", ((4 @ _compute.warp, 2, 8 @ _compute.lane8, 4, 4 @ _compute.lane4, 2,), (16, 8, 1, 512, 128, 64)), "rmem"])
 
                 for k in tf.tile(K, BK):
-                    with threads[0, :32] as _loader:
+                    with threads[0, :1] as _loader:
                         lhs_ring = tf.empty(
                             Tensor[
                                 (64, 16), "bf16",

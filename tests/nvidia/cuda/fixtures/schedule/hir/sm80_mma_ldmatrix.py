@@ -1,13 +1,13 @@
 """Load both register operands of an SM80 warp MMA from shared memory.
 
 The warp collectively issues ``T.ldmatrix`` for A, whose destination fragment
-is fixed by the MMA declaration. Each participant uses ``T.copy`` for B, whose
+is fixed by the MMA declaration. Each unit uses ``T.copy`` for B, whose
 register layout is authored explicitly. The compute mesh is the second warp;
 the staged A and B tiles retain separate shared-memory arrangements.
 """
 
 from tilefoundry.dsl import *
-from tilefoundry_nvidia import CudaTarget
+from tilefoundry_nvidia import cuda
 
 M = 16
 N = 8
@@ -18,7 +18,7 @@ STAGES = 2
 
 @module(
     entry="gemm",
-    target=CudaTarget("nvidia.h200_sxm"),
+    target=cuda.Target("nvidia.h200_sxm"),
     topologies=(Topology("cta", 1), Topology("thread", 64)),
 )
 class SM80_MMA_LDMATRIX:

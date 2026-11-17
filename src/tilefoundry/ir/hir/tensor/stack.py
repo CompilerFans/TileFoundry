@@ -1,44 +1,27 @@
+"""HIR ``Stack`` Op: join tensors along a new axis."""
+
 from __future__ import annotations
 
 from typing import Tuple
 
 import isl
 
-from tilefoundry.evaluator.registry import register_eval
-from tilefoundry.evaluator.value import TensorValue
+from tilefoundry import core, utils
+from tilefoundry.interfaces import access, cost, evaluator, typeinfer
+from tilefoundry.ir import expr, pattern, types
 from tilefoundry._compat import tuple_annotation
-from tilefoundry.ir.core import Op
-from tilefoundry.ir.core.param_def import ParamDef
-from tilefoundry.ir.core.register import register_op
-from tilefoundry.ir.hir._helpers import resolve_anchor_storage
-from tilefoundry.ir.hir._shard_checks import (
-    reject_dynamic_shards,
-    require_uniform_partial_slices,
-)
-from tilefoundry.ir.pattern import is_ranked_tensor
-from tilefoundry.ir.types import TensorType
-from tilefoundry.ir.types.layout import Layout
-from tilefoundry.utils.lazy import torch
-from tilefoundry.visitor_registry import register_typeinfer
-from tilefoundry.visitor_registry.access_relation import (
-    AccessRelation,
-    identity_access,
-    iterating,
-    register_access_relation,
-    relations_of,
-)
-from tilefoundry.visitor_registry.shard_propagate import derive_output_shard_layout
+from tilefoundry.ir import utils as ir_utils
 
 
-@register_op(dialect='tf', category='tensor')
-class Stack(Op):
+@expr.register_op(dialect='tf', category='tensor')
+class Stack(expr.Op):
     """Variadic input op. See Concat for encoding rationale."""
 
-    inputs = ParamDef(kind="input", annotation=tuple_annotation(is_ranked_tensor()), pattern=is_ranked_tensor())
-    axis = ParamDef(kind="attribute", annotation=int)
+    inputs = expr.ParamDef(kind="input", annotation=tuple_annotation(pattern.is_ranked_tensor()), pattern=pattern.is_ranked_tensor())
+    axis = expr.ParamDef(kind="attribute", annotation=int)
 
 
-def _axis(call: "Call", ctx: "TypeInferContext", rank: int) -> int:
+def normalized_axis(call: "Call", ctx: "TypeInferContext", rank: int) -> int:
     raw_axis = call.target.axis
     axis = raw_axis + rank + 1 if raw_axis < 0 else raw_axis
     if not (0 <= axis <= rank):
@@ -46,26 +29,25 @@ def _axis(call: "Call", ctx: "TypeInferContext", rank: int) -> int:
     return axis
 
 
-@register_typeinfer(Stack)
-def _(call: "Call", ctx: "TypeInferContext") -> TensorType:
+@typeinfer.register(Stack)
+def _(call: "Call", ctx: "TypeInferContext") -> types.TensorType:
     if not call.args:
         ctx.error(call, "Stack requires at least one input")
-    types = [ctx.type_of(a) for a in call.args]
-    base = types[0]
-    for index, t in enumerate(types[1:], start=1):
+    type_list = [ctx.type_of(a) for a in call.args]
+    base = type_list[0]
+    for index, t in enumerate(type_list[1:], start=1):
         if t.shape != base.shape:
             ctx.error(call, f"input {index} shape must match input 0")
         if t.dtype != base.dtype:
             ctx.error(call, f"input {index} dtype must match input 0")
-    axis = _axis(call, ctx, len(base.shape))
+    axis = normalized_axis(call, ctx, len(base.shape))
     new_shape = list(base.shape)
     new_shape.insert(axis, len(call.args))
     new_shape = tuple(new_shape)
-    reject_dynamic_shards(ctx, call, types, "Stack")
     try:
-        relation = relations_of(call, ctx)
-        layout = derive_output_shard_layout(
-            tuple(types),
+        relation = access.relations_of(call, ctx)
+        layout = typeinfer.derive_output_shard_layout(
+            tuple(type_list),
             relation,
             new_shape,
             fresh_strides=True,
@@ -78,42 +60,57 @@ def _(call: "Call", ctx: "TypeInferContext") -> TensorType:
             f"cannot derive input ownership: {error}; use an explicit Reshard before Stack",
         )
     if layout is not None:
-        require_uniform_partial_slices(ctx, call, types, layout, "Stack")
+        ir_utils.require_uniform_partial_slices(type_list, layout, "Stack")
     else:
-        layout = Layout(new_shape)
-    storage = resolve_anchor_storage(ctx, call, *(t.storage for t in types))
-    return TensorType(shape=new_shape, dtype=base.dtype, layout=layout, storage=storage)
+        layout = types.Layout(new_shape)
+    storage = typeinfer.resolve_anchor_storage(ctx, call, *(t.storage for t in type_list))
+    return types.TensorType(shape=new_shape, dtype=base.dtype, layout=layout, storage=storage)
 
 
-@register_eval(Stack)
-def _eval_stack(ctx):
-    data = torch.stack(tuple(arg.data for arg in ctx.args), dim=ctx.op.axis)
-    return TensorValue(data=data, type=ctx.result_type)
+@evaluator.register(Stack)
+def eval_stack(ctx):
+    def stack(*xs):
+        return utils.torch.stack(xs, dim=ctx.op.axis)
+
+    xs = tuple(arg.tensor for arg in ctx.args)
+    placements = evaluator.common_placements(*xs)
+    held = (
+        stack(*(x.tensor for x in xs))
+        if not placements
+        else tuple((p, stack(*(x.to_local(p) for x in xs))) for p in placements)
+    )
+    return evaluator.TensorValue(core.ShardTensor(ctx.result_type, held))
 
 
-@register_access_relation(Stack)
-def _stack_access(call: "Call", ctx) -> tuple[AccessRelation, ...]:
-    """Each input writes one position of the new axis, and is read whole.
+@access.register_relation(Stack)
+def stack_access(call: "Call", ctx) -> tuple[access.Relation, ...]:
+    """Each input writes one coord of the new axis, and is read whole.
 
     The result has one more axis than its inputs, so an input's relation drops
-    that axis rather than pretending to an index on it. Which position an input
+    that axis rather than pretending to an index on it. Which coord an input
     lands at is the guard; how much it moves is its own size. The result keeps
     every axis it has: borrowing an input's map would describe a value one axis
-    short, pinned to whichever position that input landed at.
+    short, pinned to whichever coord that input landed at.
     """
     stacked = tuple(ctx.type_of(call.args[0]).shape)
     rank = len(stacked) + 1
-    axis = _axis(call, ctx, rank - 1)
+    axis = normalized_axis(call, ctx, rank - 1)
     out_shape = (*stacked[:axis], len(call.args), *stacked[axis:])
     dims = [f"d{index}" for index in range(rank)]
     domain = ", ".join(dims)
     reads = ", ".join(dim for index, dim in enumerate(dims) if index != axis)
     inputs = tuple(
-        AccessRelation(
-            isl.map(f"{{ [{domain}] -> [{reads}] : d{axis} = {position} }}")
+        access.Relation(
+            isl.map(f"{{ [{domain}] -> [{reads}] : d{axis} = {coord} }}")
             if rank > 1
-            else isl.map(f"{{ [{domain}] -> [] : d{axis} = {position} }}")
+            else isl.map(f"{{ [{domain}] -> [] : d{axis} = {coord} }}")
         )
-        for position in range(len(call.args))
+        for coord in range(len(call.args))
     )
-    return iterating(out_shape, (*inputs, identity_access(rank)))
+    return access.iterating(out_shape, (*inputs, access.identity(rank)))
+
+
+cost.register(Stack)(cost.structure)
+
+
+__all__ = ["Stack"]
