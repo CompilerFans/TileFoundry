@@ -25,7 +25,7 @@ _THROUGHPUT_DTYPE_NAMES = ("f32", "f16", "bf16", "fp8e4m3", "f4e2m1")
 #: analysis vocabulary names it states the fact, and one that never did is
 #: unchanged. A stated key is read and priced; an absent one is not a
 #: declaration of absence, unlike the names above.
-_OPTIONAL_THROUGHPUT_DTYPE_NAMES = ("tf32",)
+_OPTIONAL_THROUGHPUT_DTYPE_NAMES = ("tf32", "i8")
 
 
 def _memory_owner(reader: SchemaReader, path: str) -> str:

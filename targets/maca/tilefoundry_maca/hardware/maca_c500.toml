@@ -94,6 +94,13 @@ origin = "reference"
 source = "maca-perf-model skill"
 conditions = "Nominal 16x16x16 MMA peak (240 PCIe / 280 OAM); INT8 measured 477.9/480 TOPS (99.6%) but INT8 has no ThroughputFacts key in this schema. mxBLAS GEMM on MXC500 (2026-11-04): bf16 228.9 TFLOPS (95.4% of nominal); int8 _int_mm 381.7 TOPS at 8192 and 353.5 at 16384 (GEMM-achieved, below the bare-MMA probe)"
 
+[facts.throughput.i8]
+value = 480000000000000
+unit = "flop/s"
+origin = "measured"
+source = "maca-perf-model skill: INT8 measured 477.9/480 TOPS (99.6%) of the 16x16x16 MMA nominal"
+conditions = "Bare-MMA INT8 probe. Counted as one flop per MAC-times-two, the same unit the bf16 fact uses, so the roofline divides the analysis's i8 flop count directly. mxBLAS GEMM on MXC500 (2026-11-04) reaches 381.7 TOPS at 8192 and 353.5 at 16384; this fact is the MMA ceiling, not a GEMM-achieved rate."
+
 [facts.throughput.fp8e4m3]
 status = "unavailable"
 conditions = "no native FP8 MMA on this product; FP8 is emulated by BF16 on this architecture"
