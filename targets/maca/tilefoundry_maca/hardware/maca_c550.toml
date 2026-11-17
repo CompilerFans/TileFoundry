@@ -35,7 +35,7 @@ source = "MetaX product table (2026-11-04): C550 64 GB"
 conditions = "recorded as the 64 GiB class, matching the C500 document; not used by the roofline and not confirmed on hardware"
 
 [facts.memory.hbm.owner]
-value = "target"
+value = "gpu"
 unit = "name"
 origin = "derived"
 source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"

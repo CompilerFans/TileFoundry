@@ -35,7 +35,7 @@ source = "torch.cuda.get_device_properties(0) on MetaX C500 (2026-11-04)"
 conditions = "total_memory = 68,283,269,120 B (about 63.6 GiB); not used by the roofline"
 
 [facts.memory.hbm.owner]
-value = "target"
+value = "gpu"
 unit = "name"
 origin = "derived"
 source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"

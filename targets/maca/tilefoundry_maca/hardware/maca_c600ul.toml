@@ -35,7 +35,7 @@ source = "C600U measured 72 GiB class (same xcore1600 family); C600UL not on han
 conditions = "not used by the roofline"
 
 [facts.memory.hbm.owner]
-value = "target"
+value = "gpu"
 unit = "name"
 origin = "derived"
 source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"

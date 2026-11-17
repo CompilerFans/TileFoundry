@@ -14,7 +14,7 @@ from an SM. Pricing a MACA program with the H200 target gives the right
 *logical* traffic but the wrong rates.
 
 `targets/maca` reuses the CUDA **fact** schema (`tilefoundry.cuda.device/v3`,
-`tilefoundry.cuda.architecture/v3`) and the CUDA target's fact projections, and
+`tilefoundry.cuda.architecture/v4`) and the CUDA target's fact projections, and
 installs MACA hardware documents. The topology vocabulary is therefore
 `gpu` / `cta` / `thread`, with `cta` = AP (`28` or `32` instances) and
 `thread` = one 64-lane wave; the documents state `max_threads_per_warp = 64`.

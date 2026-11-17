@@ -16,7 +16,7 @@ SM100_ID = "nvidia.sm100"
 H200_SXM_ID = "nvidia.h200_sxm"
 B200_SXM_ID = "nvidia.b200_sxm"
 
-THROUGHPUT_DTYPE_NAMES = ("f32", "f16", "bf16", "fp8e4m3", "f4e2m1")
+THROUGHPUT_DTYPE_NAMES = ("f32", "tf32", "f16", "bf16", "fp8e4m3", "f4e2m1")
 
 
 def memory_owner(reader: hardware.SchemaReader, path: str) -> str:

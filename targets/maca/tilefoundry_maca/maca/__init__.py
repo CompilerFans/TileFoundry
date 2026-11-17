@@ -6,11 +6,11 @@ narrowed back to MACA here: the analysis environment is MACA-only, and a CUDA
 hardware document must not name two owners.
 """
 
-from tilefoundry.target.base import _unregister_target
-from tilefoundry_nvidia.cuda.target.target import CudaTarget
+from tilefoundry.target import unregister
+from tilefoundry_nvidia.cuda.target.target import Target as CudaTarget
 
 from ..target import MacaTarget
 
-_unregister_target(CudaTarget)
+unregister(CudaTarget)
 
 __all__ = ["MacaTarget"]

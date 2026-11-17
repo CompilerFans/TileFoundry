@@ -1,5 +1,5 @@
 [spec]
-schema = "tilefoundry.cuda.architecture/v3"
+schema = "tilefoundry.cuda.architecture/v4"
 kind = "architecture"
 id = "maca.xcore1500"
 
@@ -9,6 +9,20 @@ unit = "name"
 origin = "vendor"
 source = "https://www.metax-tech.com/"
 conditions = "MACA architecture tag for C600/C600-A (mcTlassEx target_replace.sh)"
+
+[facts.identity.gpu_architecture]
+value = "xcore1500"
+unit = "name"
+origin = "vendor"
+source = "https://www.metax-tech.com/"
+conditions = "virtual architecture tag passed to mxcc --offload-arch"
+
+[facts.identity.gpu_code]
+value = ["xcore1500"]
+unit = "name"
+origin = "vendor"
+source = "https://www.metax-tech.com/"
+conditions = "code target for the same device family"
 
 [facts.capabilities]
 value = ["mma.16x16x16.bf16", "mma.16x16x16.i8", "ldg.b128.bsm", "barrier.inst", "barrier.warp", "shfl", "mov.shfl"]

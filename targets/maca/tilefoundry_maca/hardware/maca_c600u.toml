@@ -35,7 +35,7 @@ source = "torch.cuda.get_device_properties(0) on MXC600-U"
 conditions = "total_memory = 77,191,970,816 B (72 GiB class)"
 
 [facts.memory.hbm.owner]
-value = "target"
+value = "gpu"
 unit = "name"
 origin = "derived"
 source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"

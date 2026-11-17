@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from tilefoundry.target.base import HardwareSpec, register_target
+from tilefoundry import target
 from tilefoundry.utils.python_source import PythonExpr
 from tilefoundry_nvidia.cuda.target.spec import (
     ARCHITECTURE_SCHEMA,
@@ -13,10 +13,10 @@ from tilefoundry_nvidia.cuda.target.spec import (
     build_cuda_architecture,
     build_cuda_device,
 )
-from tilefoundry_nvidia.cuda.target.target import CudaTarget
+from tilefoundry_nvidia.cuda.target.target import Target as CudaTarget
 
 
-@register_target
+@target.register
 @dataclass(frozen=True, init=False)
 class MacaTarget(CudaTarget):
     """A MACA device analysed through TileFoundry's generic hardware facts.
@@ -28,7 +28,7 @@ class MacaTarget(CudaTarget):
     """
 
     name: ClassVar[str] = "maca"
-    hardware: ClassVar[HardwareSpec] = HardwareSpec(
+    hardware: ClassVar[target.HardwareSpec] = target.HardwareSpec(
         package="tilefoundry_maca.hardware",
         schemas={
             ARCHITECTURE_SCHEMA: build_cuda_architecture,

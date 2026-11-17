@@ -35,7 +35,7 @@ source = "C600U measured 72 GiB class (same product class); the C600-PL table st
 conditions = "not used by the roofline; exact usable capacity is not confirmed"
 
 [facts.memory.hbm.owner]
-value = "target"
+value = "gpu"
 unit = "name"
 origin = "derived"
 source = "mcDeepGemm docs/mega_mhc_theoretical_roofline_20261020.md"
