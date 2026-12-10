@@ -662,3 +662,20 @@ def test_memory_lines_match_json_totals(tmp_path) -> None:
         for level, moved in row["totals"]["traffic"].items():
             whole = entry["totals"]["traffic"][level]
             assert whole["read"] >= moved["read"] and whole["write"] >= moved["write"]
+
+
+def test_a_narrow_integer_cast_is_priced_as_a_dequantize(tmp_path) -> None:
+    """A packed-e4m3 widening is scalar work, not one FLOP on the float pipe.
+
+    The conversion lowers to the same integer/select sequence Quant prices, so
+    it must carry the same four-float-ops-a-element charge; pricing it at the
+    destination dtype's rate would price a decode at the MMA rate.
+    """
+    source = FIXTURES / "cli/cast_dequant.py"
+    report = tmp_path / "report.txt"
+    assert cli.main(["analyze", f"{source}:Dequant", str(report), "--compute-cost"]) == 0
+    header = next(
+        line for line in report.read_text().splitlines()
+        if line.startswith("# compute-cost")
+    )
+    assert "f32:524288@logical" in header

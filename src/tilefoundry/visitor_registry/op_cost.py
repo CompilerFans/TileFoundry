@@ -57,7 +57,13 @@ from tilefoundry.ir.hir.tensor.transpose import Transpose
 from tilefoundry.ir.hir.tensor.tuple_get_item import TupleGetItem
 from tilefoundry.ir.hir.tensor.where import Where
 from tilefoundry.ir.hir.tensor.zeros import Zeros
-from tilefoundry.ir.types import DType, ShardLayout, TensorType
+from tilefoundry.ir.types import (
+    DType,
+    FloatDType,
+    IntegerDType,
+    ShardLayout,
+    TensorType,
+)
 from tilefoundry.ir.types.dim import (
     DimAdd,
     DimFloorDiv,
@@ -417,6 +423,27 @@ def _argmax(call: Call, ctx: CostContext) -> Cost:
 
 @register_cost_evaluator(Cast)
 def _cast(call: Call, ctx: CostContext) -> Cost:
+    """A narrow-integer -> float cast is a dequantize, priced as one.
+
+    The conversion lowers to the same scalar integer/select sequence ``Quant``
+    prices on the way in, so it is charged the same four float ops a element
+    there rather than one FLOP on the float pipe at the destination dtype's
+    rate.  The latter prices a packed-e4m3 decode of a bf16 MMA operand at the
+    MMA rate -- three orders of magnitude under the measured cost -- while
+    every other cast (float<->float, integer<->integer, widening) keeps the
+    elementwise rule.
+    """
+    inputs = input_types(call, ctx)
+    output = output_type(call, ctx)
+    source = inputs[0]
+    if (
+        isinstance(source, TensorType)
+        and isinstance(output, TensorType)
+        and isinstance(source.dtype, IntegerDType)
+        and source.dtype.bit_width < 32
+        and isinstance(output.dtype, FloatDType)
+    ):
+        return Cost({DType.f32: 4 * numel(source)}, traffic(inputs, output))
     return elementwise(call, ctx)
 
 
